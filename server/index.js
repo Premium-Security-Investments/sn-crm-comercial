@@ -131,6 +131,7 @@ import { canonicalizeTenderDocuments } from '../verticales/licitaciones/tender-d
 import { isCriticalTenderDocument } from '../verticales/licitaciones/tender-critical-documents.js';
 import { selectTenderOfficialDocuments, tenderOfficialCoverageGaps } from '../verticales/licitaciones/tender-official-document-coverage.js';
 import { safeOfficialFetch, validateOfficialHttpsUrl } from '../safe-official-fetch.js';
+import { createSecopDownloadGate, createSupabaseSecopGateStore } from '../verticales/licitaciones/secop-descargas-control.js';
 import { AGT002_INTEGRAL_V3_POLICY_VERSION, createAgt002PreviewRuntime, getAgt002PreviewRuntimeConfig, isAgt002PreviewConfigured } from '../verticales/licitaciones/agt002-preview-runtime.js';
 import { AGT002_INTEGRAL_V3_CONTRACT_VERSION, appendAgt002AnalysisAttempt, claimAgt002PreviewRun, computeAgt002PreviewIdempotencyKey, countAgt002PreviewRunsToday, findAgt002PreviewRun, getLatestAgt002AnalysisAttempt, registerAgt002PreviewAnalysis, releaseAgt002PreviewClaim, renewAgt002PreviewClaim } from '../verticales/licitaciones/agt002-preview-persistence.js';
 import { getAgt002WorkbenchApi, postAgt002CancelApi, postAgt002LearningReviewApi, postAgt002MessageApi, postAgt002RetryApi } from '../verticales/licitaciones/agt002-workbench-api.js';
@@ -6900,8 +6901,20 @@ async function listSecopDocumentsByPortfolio(portfolioId) {
   const docs = await fetchDatosGovJson(`${SECOP_DOCUMENTS_RESOURCE}?${params.toString()}`, 'SECOP II documentos');
   return (docs || []).filter(d => d?.url_descarga_documento?.url && d?.nombre_archivo);
 }
+// Todas las descargas de SECOP de este proceso pasan por la misma fila: una a la vez, con pausa, y ante un 403/429
+// del firewall de SECOP se detienen varias horas para este origen de red (secop-descargas-control.js).
+let secopDownloadGateInstance = null;
+function secopDownloadGate() {
+  if (!secopDownloadGateInstance) {
+    secopDownloadGateInstance = createSecopDownloadGate({
+      store: createSupabaseSecopGateStore(db),
+      log: entry => console.warn(JSON.stringify(entry)),
+    });
+  }
+  return secopDownloadGateInstance;
+}
 async function downloadSecopDocument(doc, referer) {
-  const response = await safeOfficialFetch(doc.url_descarga_documento.url, SECOP_DOCUMENT_FETCH_POLICY, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept': 'application/pdf,application/octet-stream,*/*', 'Referer': referer } });
+  const response = await secopDownloadGate().run(() => safeOfficialFetch(doc.url_descarga_documento.url, SECOP_DOCUMENT_FETCH_POLICY, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36', 'Accept': 'application/pdf,application/octet-stream,*/*', 'Referer': referer } }));
   if (!response.ok) throw new Error(`Documento ${doc.nombre_archivo} respondió ${response.status}`);
   const arrayBuffer = await response.arrayBuffer();
   return Buffer.from(arrayBuffer);
