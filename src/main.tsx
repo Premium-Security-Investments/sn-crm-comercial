@@ -457,10 +457,15 @@ function App() {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Cuenta del directorio común sin perfil en el SIIO (p. ej. un guarda): pantalla «No tienes acceso al SIIO».
+  const [sinPerfil, setSinPerfil] = useState(false);
   const refresh = async () => {
-    setLoading(true); setError(null);
+    setLoading(true); setError(null); setSinPerfil(false);
     try { setData(await api<Bootstrap>('/api/bootstrap')); }
-    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    catch (e) {
+      if ((e as { code?: string })?.code === 'SIIO_SIN_PERFIL') setSinPerfil(true);
+      else setError(e instanceof Error ? e.message : String(e));
+    }
     finally { setLoading(false); }
   };
   useEffect(() => {
@@ -518,6 +523,7 @@ function App() {
   const siioShell = route.page === 'siio';
   if (!authReady) return <div className="app"><main><div className="notice">Verificando sesión…</div></main></div>;
   if (!session) return <LoginScreen siioMode={siioShell} />;
+  if (sinPerfil) return <SinAccesoSiio email={session.user?.email || ''} onSalir={() => { salirDeSecurityOps(); setSinPerfil(false); setData(null); void supabaseBrowser.auth.signOut(); }} />;
   if (passwordRecovery) return <PasswordResetScreen onDone={() => setPasswordRecovery(false)} />;
   const currentProfile = viewData?.currentProfile || null;
   const realProfile = data?.currentProfile || null;
@@ -580,6 +586,14 @@ function PasswordResetScreen({ onDone }: { onDone: () => void }) {
   </IngresoMarca>;
 }
 
+function SinAccesoSiio({ email, onSalir }: { email: string; onSalir: () => void }) {
+  return <IngresoMarca titulo="No tienes acceso al SIIO" subtitulo="Tu cuenta no tiene un perfil en esta aplicación.">
+    <div className="sn-sin-acceso">
+      <AvisoIngreso tipo="info">{email ? <>La cuenta <strong>{email}</strong> no tiene acceso al SIIO.</> : 'Esta cuenta no tiene acceso al SIIO.'} Contacta al administrador.</AvisoIngreso>
+      <button type="button" className="sn-ingreso-entrar" onClick={onSalir}>Salir<ChevronRight aria-hidden="true" /></button>
+    </div>
+  </IngresoMarca>;
+}
 function LoginScreen(_props: { siioMode?: boolean }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -3972,7 +3986,7 @@ function UsersAdmin({ currentProfile }: { currentProfile: Profile }) {
         can_edit_customer_segment: derived.can_edit_customer_segment, can_own_opportunities: derived.can_own_opportunities,
         ...(aiProfiles.status === 'ready' ? { ai_usage_profile: form.ai_usage_profile ?? null } : {}),
       };
-      const saved = await api<(Profile & { invited?: boolean; access_link?: string | null; auth_warning?: string | null; ai_usage_profile_warning?: string | null })>(editingUserId ? `/api/users?id=${encodeURIComponent(editingUserId)}` : '/api/users', { method: editingUserId ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
+      const saved = await api<(Profile & { invited?: boolean; access_link?: string | null; auth_warning?: string | null; directory_warning?: string | null; ai_usage_profile_warning?: string | null })>(editingUserId ? `/api/users?id=${encodeURIComponent(editingUserId)}` : '/api/users', { method: editingUserId ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
       const wasEditing = !!editingUserId;
       // Rol y ciudad en Programación (Juan, 2026-11-21): después de guardar el usuario, porque dar_acceso exige que exista.
       let progWarning = '';
@@ -3983,7 +3997,7 @@ function UsersAdmin({ currentProfile }: { currentProfile: Profile }) {
       }
       setForm(emptyUserForm); setEditingUserId(null); await load();
       const mailStatus = saved.access_link ? ` Si el correo no llega, comparte este enlace de acceso: ${saved.access_link}` : (saved.invited ? ' Correo de acceso enviado.' : '');
-      const warning = `${saved.auth_warning ? ` ${saved.auth_warning}` : ''}${saved.ai_usage_profile_warning ? ` ${saved.ai_usage_profile_warning}` : ''}${progWarning}`;
+      const warning = `${saved.auth_warning ? ` ${saved.auth_warning}` : ''}${saved.directory_warning ? ` ${saved.directory_warning}` : ''}${saved.ai_usage_profile_warning ? ` ${saved.ai_usage_profile_warning}` : ''}${progWarning}`;
       setStatus(wasEditing ? `Usuario actualizado.${mailStatus}${warning}` : `Usuario guardado.${mailStatus}${warning}`);
     } catch (err) { setStatus(err instanceof Error ? err.message : String(err)); }
   };

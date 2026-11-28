@@ -6,6 +6,8 @@
 // metadatos de Google): sin llaves en el código ni en archivos. Fuera de Google (Vercel) no hay token → el directorio
 // responde «no disponible» y quien llama decide.
 
+import { calcularMarcasSiio } from './marca-siio.js';
+
 const IDENTITY = 'https://identitytoolkit.googleapis.com/v1';
 const METADATA_TOKEN_URL = 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -68,19 +70,32 @@ export function createDirectorioCuentas({ projectId, getToken = createMetadataTo
   async function buscar(email) {
     const body = await llamar('accounts:lookup', { email: [normalizar(email)] });
     const user = Array.isArray(body.users) ? body.users[0] : null;
-    return user ? { uid: user.localId, email: user.email, disabled: Boolean(user.disabled), conClave: Boolean(user.passwordHash) || (user.providerUserInfo || []).some(p => p.providerId === 'password') } : null;
+    if (!user) return null;
+    let marcas = {};
+    try { marcas = user.customAttributes ? JSON.parse(user.customAttributes) : {}; } catch { marcas = {}; }
+    return { uid: user.localId, email: user.email, disabled: Boolean(user.disabled), conClave: Boolean(user.passwordHash) || (user.providerUserInfo || []).some(p => p.providerId === 'password'), marcas };
   }
 
-  /** Crea la cuenta si no existe; si existe la reconoce tal cual (nunca cambia su clave ni su estado). */
-  async function asegurar({ email, nombre, clave }) {
+  /** Crea la cuenta si no existe, SIN clave (la persona la pone con el enlace al correo); si existe la reconoce tal
+   *  cual: nunca le cambia la clave ni el estado (regla acordada con Fabián, 27-nov). */
+  async function asegurar({ email, nombre }) {
     const correo = normalizar(email);
     const existente = await buscar(correo);
     if (existente) return { ...existente, creada: false };
     const payload = { email: correo, emailVerified: false };
     if (nombre) payload.displayName = String(nombre).slice(0, 120);
-    if (clave) payload.password = String(clave);
     const body = await llamar('accounts', payload);
-    return { uid: body.localId, email: correo, disabled: false, conClave: Boolean(clave), creada: true };
+    return { uid: body.localId, email: correo, disabled: false, conClave: false, marcas: {}, creada: true };
+  }
+
+  /** Pone o quita la marca «SIIO» (marca-siio.js) en la cuenta del correo, si existe. Respeta las demás marcas. */
+  async function sincronizarMarcaSiio(email, { activo, poder }) {
+    const cuenta = await buscar(email);
+    if (!cuenta) return { estado: 'sin_cuenta' };
+    const { marcas, cambio } = calcularMarcasSiio(cuenta.marcas, { activo, poder });
+    if (!cambio) return { estado: 'sin_cambio', uid: cuenta.uid };
+    await llamar('accounts:update', { localId: cuenta.uid, customAttributes: JSON.stringify(marcas) });
+    return { estado: activo ? 'marcada' : 'desmarcada', uid: cuenta.uid, marcas };
   }
 
   /** Correo de Google (en español) para poner o cambiar la clave; vuelve al SIIO al terminar. */
@@ -99,5 +114,5 @@ export function createDirectorioCuentas({ projectId, getToken = createMetadataTo
     return body.oobLink || null;
   }
 
-  return { buscar, asegurar, enviarCorreoDeClave, enlaceDeClave };
+  return { buscar, asegurar, enviarCorreoDeClave, enlaceDeClave, sincronizarMarcaSiio };
 }

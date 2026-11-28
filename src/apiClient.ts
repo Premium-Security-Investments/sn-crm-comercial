@@ -13,7 +13,7 @@ export async function api<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...options, headers });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Error ${res.status}`);
+    throw Object.assign(new Error(body.error || `Error ${res.status}`), { status: res.status, code: typeof body.code === 'string' ? body.code : undefined });
   }
   return res.json() as Promise<T>;
 }
@@ -29,7 +29,7 @@ export async function apiDownload(url: string): Promise<Blob> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Error ${res.status}`);
+    throw Object.assign(new Error(body.error || `Error ${res.status}`), { status: res.status, code: typeof body.code === 'string' ? body.code : undefined });
   }
   return res.blob();
 }
