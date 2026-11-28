@@ -52,7 +52,7 @@ export const WEEKLY_DIGEST_RECIPIENT_RULES = Object.freeze({
 });
 export const WEEKLY_DIGEST_DEFAULTS = Object.freeze({
   managerEmail: 'directorfisica@seguridadnacional.co',
-  appUrl: 'https://seguridad-nacional-crm.vercel.app',
+  appUrl: 'https://siio.sn.premiumsecurity.ai',
   previewTo: 'juanbotero@premiumsecurity.ai',
   sender: 'juanbotero@premiumsecurity.ai',
   // Cómo saluda Juan al gerente por defecto (tres palabras en el nombre no permiten deducir "Luis Fernando").

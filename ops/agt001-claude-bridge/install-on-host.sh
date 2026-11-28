@@ -58,7 +58,7 @@ install -d -o root -g root -m 0700 /etc/agt001-recommendations-weekly
 if [ ! -s "$WEEKLY_ENV" ]; then
   umask 077
   weekly=$(random_secret)
-  printf 'AGT001_WEEKLY_URL=https://seguridad-nacional-crm.vercel.app/api/siio/recommendations/weekly\nAGT001_WEEKLY_SECRET=%s\n' "$weekly" > "$WEEKLY_ENV"
+  printf 'AGT001_WEEKLY_URL=https://siio.sn.premiumsecurity.ai/api/siio/recommendations/weekly\nAGT001_WEEKLY_SECRET=%s\n' "$weekly" > "$WEEKLY_ENV"
   unset weekly
 fi
 chmod 0600 "$WEEKLY_ENV"

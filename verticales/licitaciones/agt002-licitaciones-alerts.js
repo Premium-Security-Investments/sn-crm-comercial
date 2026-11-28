@@ -15,7 +15,7 @@ export const AGT002_ALERTS_CAPABILITY = 'agt002.licitaciones_alerts';
 export const AGT002_ALERTS_SENDER = 'juanbotero@premiumsecurity.ai';
 /** Destinatarios FIJOS (decisión del dueño). */
 export const AGT002_ALERTS_RECIPIENTS = Object.freeze(['juanbotero@premiumsecurity.ai', 'directora.licitaciones@seguridadnacional.co']);
-export const AGT002_ALERTS_APP_URL = 'https://seguridad-nacional-crm.vercel.app';
+export const AGT002_ALERTS_APP_URL = 'https://siio.sn.premiumsecurity.ai';
 
 const BOGOTA_OFFSET_MS = 5 * 60 * 60 * 1000;
 
