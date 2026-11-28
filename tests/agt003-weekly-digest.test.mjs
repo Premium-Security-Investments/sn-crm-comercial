@@ -156,8 +156,8 @@ test('contenido del comercial: estado, por decidir, meta y Mi día; sin licitaci
   assert.match(ana.text, /Hotel Los Andes \(Eje cafetero\) — \$45\.000\.000 — sin seguimientos registrados/);
   assert.doesNotMatch(ana.text, /Congelada SAS/);
   assert.match(ana.text, /Meta de octubre: lleva \$25\.000\.000 en ventas aprobadas de \$100\.000\.000 \(25%\)/, 'la meta de licitaciones no suma');
-  assert.match(ana.text, /https:\/\/seguridad-nacional-crm\.vercel\.app\/#\/home/);
-  assert.match(ana.html, /href="https:\/\/seguridad-nacional-crm\.vercel\.app\/#\/home"/);
+  assert.match(ana.text, /https:\/\/siio\.sn\.premiumsecurity\.ai\/#\/home/);
+  assert.match(ana.html, /href="https:\/\/siio\.sn\.premiumsecurity\.ai\/#\/home"/);
   assert.ok(ana.text.includes('Este resumen lo genera el CRM con lo que usted registró. Si algo no cuadra, actualícelo en el CRM.'));
   assert.match(salespersonFor(outbox, 'p-caro').text, /Su estado hoy: Inactivo/);
   assert.doesNotMatch(salespersonFor(outbox, 'p-beto').text, /Meta de/, 'sin meta no hay línea de meta');

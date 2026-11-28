@@ -734,7 +734,7 @@ test('correo: un outbox por revisión, destinatarios fijos, licitación por enti
   assert.match(message.text, /SECOP publicó el pliego definitivo/);
   assert.match(message.text, /Pasaron a historial \(ya no entran al análisis\): PROYECTO PLIEGO DE CONDICIONES\.pdf \(lo reemplaza PLIEGO DEFINITIVO\.pdf\)/);
   assert.match(message.text, /Se lanzó el reanálisis automático/);
-  assert.match(message.text, /Ver en el CRM: https:\/\/seguridad-nacional-crm\.vercel\.app\/#\/detail\/opp-ftic/);
+  assert.match(message.text, /Ver en el CRM: https:\/\/siio\.sn\.premiumsecurity\.ai\/#\/detail\/opp-ftic/);
   assert.doesNotMatch(message.subject, /CO1\.|LP-003|opp-/, 'el asunto no usa códigos internos');
   assert.match(message.id, /^[0-9a-f]{64}$/);
   assert.equal(alerts.buildAgt002AlertsOutbox({ runId: 'r2', generatedAt: '2026-10-13T15:00:00.000Z', slot: '10:00', items, opportunities }).messages[0].id, message.id, 'mismas novedades → mismo id');

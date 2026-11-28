@@ -3,10 +3,25 @@
   "buildCommand": "pnpm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/[...path].js": { "maxDuration": 180 }
+    "api/[...path].js": {
+      "maxDuration": 180
+    }
   },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/[...path]" },
-    { "source": "/((?!api/|.*\\..*).*)", "destination": "/index.html" }
+    {
+      "source": "/api/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/((?!api/|.*\\..*).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "destination": "https://siio.sn.premiumsecurity.ai/:path*",
+      "permanent": false
+    }
   ]
 }

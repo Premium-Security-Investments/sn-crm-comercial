@@ -1192,7 +1192,7 @@ function getPublicAppUrl(req) {
   if (configured) return configured.startsWith('http') ? configured : `https://${configured}`;
   const host = req.headers['x-forwarded-host'] || req.headers.host;
   const proto = req.headers['x-forwarded-proto'] || (host && String(host).includes('localhost') ? 'http' : 'https');
-  return host ? `${proto}://${host}` : 'https://seguridad-nacional-crm.vercel.app';
+  return host ? `${proto}://${host}` : 'https://siio.sn.premiumsecurity.ai';
 }
 function recomputeSummary(stages, opportunities) {
   return stages.map(stage => {
@@ -6882,7 +6882,7 @@ function secopOfficialUrl(url) {
   return noticeUID ? `https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=${noticeUID}` : String(url || '');
 }
 async function fetchDatosGovJson(url, label) {
-  const response = await safeOfficialFetch(url, DATOS_GOV_FETCH_POLICY, { maxBytes: 10 * 1024 * 1024, headers: { 'User-Agent': 'SN-CRM-SECOP-Documents/1.0 (+https://seguridad-nacional-crm.vercel.app)', 'Accept': 'application/json' } });
+  const response = await safeOfficialFetch(url, DATOS_GOV_FETCH_POLICY, { maxBytes: 10 * 1024 * 1024, headers: { 'User-Agent': 'SN-CRM-SECOP-Documents/1.0 (+https://siio.sn.premiumsecurity.ai)', 'Accept': 'application/json' } });
   if (!response.ok) throw new Error(`${label} respondió ${response.status}`);
   return await response.json();
 }
