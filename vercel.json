@@ -19,8 +19,13 @@
   ],
   "redirects": [
     {
-      "source": "/:path*",
-      "destination": "https://siio.sn.premiumsecurity.ai/:path*",
+      "source": "/",
+      "destination": "https://siio.sn.premiumsecurity.ai/",
+      "permanent": false
+    },
+    {
+      "source": "/(.*)",
+      "destination": "https://siio.sn.premiumsecurity.ai/$1",
       "permanent": false
     }
   ]
