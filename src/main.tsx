@@ -463,12 +463,15 @@ function App() {
   // Administra el SIIO y entró sin el código de 6 dígitos (todavía no lo ha activado): pantalla para activarlo.
   const [requiereCodigo, setRequiereCodigo] = useState(false);
   const refresh = async () => {
-    setLoading(true); setError(null); setSinPerfil(false); setRequiereCodigo(false);
-    try { setData(await api<Bootstrap>('/api/bootstrap')); }
+    // Las pantallas de «sin acceso» y «activa el código» se apagan solo cuando el SIIO responde bien: la renovación
+    // automática del token no debe desmontar la activación del código a mitad de camino.
+    setLoading(true); setError(null);
+    try { setData(await api<Bootstrap>('/api/bootstrap')); setSinPerfil(false); setRequiereCodigo(false); }
     catch (e) {
       const codigo = (e as { code?: string })?.code;
       if (codigo === 'SIIO_SIN_PERFIL') setSinPerfil(true);
       else if (codigo === 'SIIO_REQUIERE_2FA') setRequiereCodigo(true);
+      else if (codigo === 'SIIO_ENTRAR_DE_NUEVO') { salirDeSecurityOps(); void supabaseBrowser.auth.signOut(); }
       else setError(e instanceof Error ? e.message : String(e));
     }
     finally { setLoading(false); }

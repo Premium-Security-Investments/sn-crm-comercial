@@ -480,7 +480,7 @@ function sendError(res, error, status = 500) {
     return res.status(503).json({ error: 'La fundación de análisis documental no está disponible.', code: 'TENDER_ANALYSIS_FOUNDATION_UNAVAILABLE' });
   }
   if (error?.stage && error?.code) return res.status(status).json({ error: error.message, stage: error.stage, code: error.code });
-  if (error?.code === 'CLIENT_NAME_DUPLICATE' || error?.code === 'CLIENT_REFERENCE_INVALID' || error?.code === 'SIIO_SIN_PERFIL' || error?.code === 'SIIO_REQUIERE_2FA') return res.status(status).json({ error: error.message, code: error.code });
+  if (error?.code === 'CLIENT_NAME_DUPLICATE' || error?.code === 'CLIENT_REFERENCE_INVALID' || error?.code === 'SIIO_SIN_PERFIL' || error?.code === 'SIIO_REQUIERE_2FA' || error?.code === 'SIIO_ENTRAR_DE_NUEVO') return res.status(status).json({ error: error.message, code: error.code });
   console.error(error);
   return res.status(status).json({ error: error?.message || String(error) });
 }
@@ -1044,7 +1044,22 @@ export async function getAuthContext(req) {
     }
     userData = { user: { id: `firebase:${identity.uid}`, email: identity.email, provider: 'firebase' } };
     directorioClaims = identity.claims;
+    // Sin el acceso que da SecurityOps no se consulta nada más (ni siquiera si existe un perfil con ese correo).
+    if (directorioClaims?.siio !== true) {
+      const error = new Error('Esta cuenta no tiene acceso al SIIO.');
+      error.status = 403;
+      error.code = 'SIIO_SIN_PERFIL';
+      throw error;
+    }
   } else {
+    // (1) Con el cambio definitivo encendido, solo vale la sesión del directorio común: una sesión vieja de Supabase
+    // no puede entrar por la puerta de atrás (sin la marca de SecurityOps ni el código de los administradores).
+    if (loginDirectorioActivo(process.env)) {
+      const error = new Error('El SIIO cambió de inicio de sesión. Vuelva a entrar.');
+      error.status = 401;
+      error.code = 'SIIO_ENTRAR_DE_NUEVO';
+      throw error;
+    }
     const { data, error: userError } = await database.auth.getUser(token);
     if (userError || !data?.user?.id) {
       const error = new Error('Sesión inválida o vencida.');
@@ -1061,7 +1076,7 @@ export async function getAuthContext(req) {
     throw authContextUnavailable(error);
   }
   if (!profile || profile.active !== true) {
-    const error = new Error('El usuario no tiene perfil comercial activo.');
+    const error = new Error(viaFirebase ? 'Esta cuenta no tiene acceso al SIIO.' : 'El usuario no tiene perfil comercial activo.');
     error.status = 403;
     // La pantalla lo reconoce para mostrar «No tienes acceso al SIIO» (p. ej. un guarda que entra con su cuenta del directorio).
     error.code = 'SIIO_SIN_PERFIL';
@@ -1071,6 +1086,7 @@ export async function getAuthContext(req) {
     // Acceso al SIIO decidido por SecurityOps (marca `siio`) y código de 6 dígitos para quien lo administra.
     const decisionDirectorio = decidirSesionDirectorio({ claims: directorioClaims, role: profile.role });
     if (!decisionDirectorio.permitir) {
+      if (decisionDirectorio.codigo === 'SIIO_REQUIERE_2FA') console.info('siio_2fa_requerido', { cuenta: userData.user.id, perfil: profile.id });
       const error = new Error(decisionDirectorio.codigo === 'SIIO_REQUIERE_2FA'
         ? 'Para administrar el SIIO hay que entrar con el código de 6 dígitos.'
         : 'Esta cuenta no tiene acceso al SIIO.');
@@ -6241,6 +6257,18 @@ export function __resetLastSeenTouchesForTests() { lastSeenTouchedDayByProfile.c
 // Inicio de sesión común (ensayo, 26-nov): la pantalla de entrada pregunta si puede ofrecer «Entrar con la cuenta de
 // SecurityOps». Solo responde habilitado donde están las dos variables (Cloud Run); en Vercel responde apagado.
 // La llave es la llave pública de navegador de Firebase de SecurityOps (restringida por dirección y por API).
+// Constancia en el servidor de que alguien activó el código de 6 dígitos desde el SIIO (la inscripción ocurre entre el
+// navegador y Google). Solo con una sesión válida del directorio; no recibe ni guarda ningún secreto.
+app.post('/api/acceso/codigo-activado', async (req, res) => {
+  try {
+    const projectId = firebaseLoginProjectId(process.env);
+    const token = getBearerToken(req);
+    if (!projectId || !token || !isFirebaseIdTokenFor(token, projectId)) return res.status(204).end();
+    const identity = await verifyFirebaseIdToken(token, { projectId });
+    console.info('siio_codigo_activado', { cuenta: `firebase:${identity.uid}`, correo: identity.email });
+    res.status(204).end();
+  } catch { res.status(204).end(); }
+});
 app.get('/api/acceso/securityops', (_req, res) => {
   const projectId = firebaseLoginProjectId(process.env);
   const apiKey = typeof process.env.SIIO_FIREBASE_LOGIN_API_KEY === 'string' ? process.env.SIIO_FIREBASE_LOGIN_API_KEY.trim() : '';

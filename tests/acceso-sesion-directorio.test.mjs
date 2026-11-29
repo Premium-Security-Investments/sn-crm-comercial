@@ -50,3 +50,44 @@ test('modo directorio: guardar un perfil solo avisa a quién pedirle el acceso',
     if (anterior === undefined) delete process.env.SIIO_LOGIN_DIRECTORIO; else process.env.SIIO_LOGIN_DIRECTORIO = anterior;
   }
 });
+
+test('rol con mayúsculas o espacios sigue siendo administrador', () => {
+  assert.equal(decidirSesionDirectorio({ claims: { siio: true }, role: ' Admin ' }).codigo, 'SIIO_REQUIERE_2FA');
+});
+
+const fuentes = async () => Promise.all(['../server/index.js', '../api/[...path].js'].map(async f => [f, await (await import('node:fs/promises')).readFile(new URL(f, import.meta.url), 'utf8')]));
+
+test('⚠️ con el interruptor encendido, una sesión vieja de Supabase se rechaza (no hay puerta de atrás sin código)', async () => {
+  for (const [f, source] of await fuentes()) {
+    const rama = source.slice(source.indexOf('  } else {\n    // (1) Con el cambio definitivo encendido'), source.indexOf('await database.auth.getUser(token)'));
+    assert.match(rama, /if \(loginDirectorioActivo\(process\.env\)\) \{[\s\S]*error\.code = 'SIIO_ENTRAR_DE_NUEVO'/, `${f}: falta el rechazo`);
+  }
+});
+
+test('⚠️ la marca se revisa ANTES de consultar el perfil (no revela si existe un perfil con ese correo)', async () => {
+  for (const [f, source] of await fuentes()) {
+    const marca = source.indexOf("if (directorioClaims?.siio !== true) {");
+    const consulta = source.indexOf("const profileQuery = database.from('psi_sales_profiles')");
+    assert.ok(marca > 0 && consulta > marca, `${f}: la revisión de la marca debe ir antes de la consulta`);
+  }
+});
+
+test('los 403 de acceso y de código, y el 401 de «vuelva a entrar», llevan su código a la pantalla', async () => {
+  for (const [f, source] of await fuentes()) {
+    assert.match(source, /error\?\.code === 'SIIO_SIN_PERFIL' \|\| error\?\.code === 'SIIO_REQUIERE_2FA' \|\| error\?\.code === 'SIIO_ENTRAR_DE_NUEVO'\) return res\.status\(status\)\.json\(\{ error: error\.message, code: error\.code \}\)/, f);
+  }
+});
+
+test('constancia de la activación del código: sin sesión válida responde 204 y no registra nada', async () => {
+  const { default: app } = await import('../server/index.js');
+  const server = app.listen(0); await new Promise(r => server.once('listening', r));
+  const avisos = []; const info = console.info; console.info = (...a) => avisos.push(a);
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    for (const headers of [{}, { Authorization: 'Bearer basura' }]) {
+      const r = await fetch(`${base}/api/acceso/codigo-activado`, { method: 'POST', headers });
+      assert.equal(r.status, 204);
+    }
+    assert.equal(avisos.filter(a => a[0] === 'siio_codigo_activado').length, 0);
+  } finally { console.info = info; server.close(); }
+});

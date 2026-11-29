@@ -83,7 +83,8 @@ export async function entrarConSecurityOps(email: string, clave: string): Promis
   });
   const body = await res.json().catch(() => ({}));
   if (res.ok && body.mfaPendingCredential) {
-    const totp = (body.mfaInfo || []).find((f: { totpInfo?: unknown }) => f.totpInfo) || (body.mfaInfo || [])[0];
+    // Solo el código de la aplicación (TOTP): un factor por SMS no lo maneja el SIIO y se dice claro.
+    const totp = (body.mfaInfo || []).find((f: { totpInfo?: unknown }) => f.totpInfo);
     if (!totp?.mfaEnrollmentId) throw new Error('Tu cuenta pide un segundo factor que el SIIO no maneja. Contacta al administrador.');
     throw new FaltaCodigo({ pendiente: body.mfaPendingCredential, inscripcion: totp.mfaEnrollmentId, email });
   }
@@ -151,6 +152,8 @@ export async function terminarInscripcionCodigo(idToken: string, sesion: string,
     const c = String(body?.error?.message || '').split(' ')[0];
     throw new Error(MENSAJES_CODIGO[c] || 'No fue posible activar el código.');
   }
+  // Constancia en el servidor del SIIO (no lleva secretos); si falla, la activación ya quedó hecha.
+  await fetch('/api/acceso/codigo-activado', { method: 'POST', headers: { Authorization: `Bearer ${idToken}` } }).catch(() => undefined);
 }
 
 async function renovar(anterior: SesionSecurityOps) {
