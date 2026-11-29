@@ -61,6 +61,18 @@ const MENSAJES: Record<string, string> = {
   TOO_MANY_ATTEMPTS_TRY_LATER: 'Demasiados intentos. Espera unos minutos.',
 };
 
+/** Cuando la cuenta tiene doble factor, Google no entrega la sesión: devuelve «falta el código». */
+export type PendienteCodigo = { pendiente: string; inscripcion: string; email: string };
+export class FaltaCodigo extends Error {
+  constructor(public readonly datos: PendienteCodigo) { super('Falta el código de 6 dígitos.'); }
+}
+
+function guardarDesdeRespuesta(body: { idToken: string; refreshToken: string; email?: string; expiresIn?: string }, email: string) {
+  const sesion = { idToken: body.idToken, refreshToken: body.refreshToken, email: String(body.email || email).toLowerCase(), venceEn: Date.now() + Number(body.expiresIn || 3600) * 1000 };
+  guardar(sesion);
+  return sesion;
+}
+
 export async function entrarConSecurityOps(email: string, clave: string): Promise<SesionSecurityOps> {
   const cfg = await configSecurityOps();
   if (!cfg.enabled) throw new Error('La entrada con SecurityOps no está disponible aquí.');
@@ -70,13 +82,75 @@ export async function entrarConSecurityOps(email: string, clave: string): Promis
     body: JSON.stringify({ email, password: clave, returnSecureToken: true }),
   });
   const body = await res.json().catch(() => ({}));
+  if (res.ok && body.mfaPendingCredential) {
+    const totp = (body.mfaInfo || []).find((f: { totpInfo?: unknown }) => f.totpInfo) || (body.mfaInfo || [])[0];
+    if (!totp?.mfaEnrollmentId) throw new Error('Tu cuenta pide un segundo factor que el SIIO no maneja. Contacta al administrador.');
+    throw new FaltaCodigo({ pendiente: body.mfaPendingCredential, inscripcion: totp.mfaEnrollmentId, email });
+  }
   if (!res.ok || !body.idToken) {
     const codigo = String(body?.error?.message || '').split(' ')[0];
     throw new Error(MENSAJES[codigo] || 'No fue posible entrar con la cuenta de SecurityOps.');
   }
-  const sesion = { idToken: body.idToken, refreshToken: body.refreshToken, email: String(body.email || email).toLowerCase(), venceEn: Date.now() + Number(body.expiresIn || 3600) * 1000 };
-  guardar(sesion);
-  return sesion;
+  return guardarDesdeRespuesta(body, email);
+}
+
+const MENSAJES_CODIGO: Record<string, string> = {
+  INVALID_MFA_PENDING_CREDENTIAL: 'Pasó demasiado tiempo. Vuelve a escribir tu clave.',
+  INVALID_VERIFICATION_CODE: 'El código no es válido. Revisa la aplicación y vuelve a intentar.',
+  TOO_MANY_ATTEMPTS_TRY_LATER: 'Demasiados intentos. Espera unos minutos.',
+};
+
+/** Segundo paso: el código de 6 dígitos de la aplicación del celular. */
+export async function confirmarCodigo(datos: PendienteCodigo, codigo: string): Promise<SesionSecurityOps> {
+  const cfg = await configSecurityOps();
+  if (!cfg.enabled) throw new Error('La entrada con SecurityOps no está disponible aquí.');
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v2/accounts/mfaSignIn:finalize?key=${encodeURIComponent(cfg.apiKey)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mfaPendingCredential: datos.pendiente, mfaEnrollmentId: datos.inscripcion, totpVerificationInfo: { verificationCode: codigo } }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.idToken) {
+    const c = String(body?.error?.message || '').split(' ')[0];
+    throw new Error(MENSAJES_CODIGO[c] || 'No fue posible confirmar el código.');
+  }
+  return guardarDesdeRespuesta(body, datos.email);
+}
+
+/** Inscripción del código (para quien administra el SIIO y todavía no lo tiene). Paso 1: la clave secreta para la app. */
+export async function empezarInscripcionCodigo(idToken: string): Promise<{ secreto: string; sesion: string; enlace: string }> {
+  const cfg = await configSecurityOps();
+  if (!cfg.enabled) throw new Error('No disponible.');
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v2/accounts/mfaEnrollment:start?key=${encodeURIComponent(cfg.apiKey)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken, totpEnrollmentInfo: {} }),
+  });
+  const body = await res.json().catch(() => ({}));
+  const info = body?.totpSessionInfo;
+  if (!res.ok || !info?.sharedSecretKey) {
+    const c = String(body?.error?.message || '').split(' ')[0];
+    throw new Error(c === 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN' ? 'Por seguridad, sal y vuelve a entrar antes de activar el código.' : 'No fue posible empezar la activación del código.');
+  }
+  const cuenta = encodeURIComponent(sesionGuardada()?.email || 'SIIO');
+  const enlace = `otpauth://totp/SIIO:${cuenta}?secret=${info.sharedSecretKey}&issuer=SIIO&digits=${info.verificationCodeLength || 6}&period=${info.periodSec || 30}`;
+  return { secreto: info.sharedSecretKey, sesion: info.sessionInfo, enlace };
+}
+
+/** Paso 2: el primer código de la app confirma la inscripción. Después hay que volver a entrar, ya con código. */
+export async function terminarInscripcionCodigo(idToken: string, sesion: string, codigo: string): Promise<void> {
+  const cfg = await configSecurityOps();
+  if (!cfg.enabled) throw new Error('No disponible.');
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v2/accounts/mfaEnrollment:finalize?key=${encodeURIComponent(cfg.apiKey)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken, displayName: 'SIIO', totpVerificationInfo: { sessionInfo: sesion, verificationCode: codigo } }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const c = String(body?.error?.message || '').split(' ')[0];
+    throw new Error(MENSAJES_CODIGO[c] || 'No fue posible activar el código.');
+  }
 }
 
 async function renovar(anterior: SesionSecurityOps) {

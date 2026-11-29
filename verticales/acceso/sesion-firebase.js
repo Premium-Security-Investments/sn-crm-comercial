@@ -98,3 +98,18 @@ export async function verifyFirebaseIdToken(token, { projectId, getCerts = defau
   if (!email || !email.includes('@')) reject('firebase_token_email');
   return { uid: payload.sub, email, claims: payload };
 }
+
+/* ══ QUÉ EXIGE EL SIIO A UNA SESIÓN DEL DIRECTORIO COMÚN (29-nov-2026) ═══════════════════════════
+ * Diseño de Fabián aprobado por Juan: SecurityOps decide quién entra al SIIO (Administración › Accesos al SIIO)
+ * y pone en la cuenta la marca `siio` (y `siio_poder` a quien administra el SIIO). El SIIO solo LEE:
+ *  - sin `siio === true` en el token, no hay acceso, aunque exista un perfil del SIIO (SecurityOps se lo quitó o
+ *    nunca se lo dio). La marca viaja firmada por Google en el token: no la puede inventar el navegador.
+ *  - a quien administra el SIIO (rol `admin` del perfil, o `siio_poder` en el token) se le exige haber entrado
+ *    con el código de 6 dígitos: `firebase.sign_in_second_factor === 'totp'` (decisión de Juan, opción A).
+ * Los permisos internos (rol, módulos) siguen en el perfil del SIIO. */
+export function decidirSesionDirectorio({ claims, role }) {
+  if (!claims || claims.siio !== true) return { permitir: false, codigo: 'SIIO_SIN_PERFIL' };
+  const conPoder = String(role || '').trim().toLowerCase() === 'admin' || claims.siio_poder === true;
+  if (conPoder && claims.firebase?.sign_in_second_factor !== 'totp') return { permitir: false, codigo: 'SIIO_REQUIERE_2FA' };
+  return { permitir: true };
+}

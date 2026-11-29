@@ -29,7 +29,8 @@ import { TenderVigiaChannel } from './tenders/workspace/TenderVigiaChannel';
 import { TenderOwnDocuments } from './tenders/workspace/TenderOwnDocuments';
 import { TenderMiDia, type TenderMiDiaResumen } from './tenders/components/TenderMiDia';
 import { classifyOpportunityStage } from './tenders/opportunityStage';
-import { alCambiarSesion, configSecurityOps, entrarConSecurityOps, enviarCorreoDeClave, retomarSesion, salirDeSecurityOps, sesionGuardada, type SesionSecurityOps } from './accesoSecurityOps';
+import { alCambiarSesion, configSecurityOps, confirmarCodigo, empezarInscripcionCodigo, entrarConSecurityOps, enviarCorreoDeClave, FaltaCodigo, retomarSesion, salirDeSecurityOps, sesionGuardada, terminarInscripcionCodigo, type PendienteCodigo, type SesionSecurityOps } from './accesoSecurityOps';
+import QRCode from 'qrcode';
 import { VigiaDock } from './vigia/VigiaDock';
 import { TenderMyDayOfferReminder } from './tenders/components/TenderMyDayOfferReminder';
 import { TenderCompanyDocumentBridgePanel } from './tenders/components/TenderCompanyDocumentBridgePanel';
@@ -459,11 +460,15 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   // Cuenta del directorio común sin perfil en el SIIO (p. ej. un guarda): pantalla «No tienes acceso al SIIO».
   const [sinPerfil, setSinPerfil] = useState(false);
+  // Administra el SIIO y entró sin el código de 6 dígitos (todavía no lo ha activado): pantalla para activarlo.
+  const [requiereCodigo, setRequiereCodigo] = useState(false);
   const refresh = async () => {
-    setLoading(true); setError(null); setSinPerfil(false);
+    setLoading(true); setError(null); setSinPerfil(false); setRequiereCodigo(false);
     try { setData(await api<Bootstrap>('/api/bootstrap')); }
     catch (e) {
-      if ((e as { code?: string })?.code === 'SIIO_SIN_PERFIL') setSinPerfil(true);
+      const codigo = (e as { code?: string })?.code;
+      if (codigo === 'SIIO_SIN_PERFIL') setSinPerfil(true);
+      else if (codigo === 'SIIO_REQUIERE_2FA') setRequiereCodigo(true);
       else setError(e instanceof Error ? e.message : String(e));
     }
     finally { setLoading(false); }
@@ -523,6 +528,8 @@ function App() {
   const siioShell = route.page === 'siio';
   if (!authReady) return <div className="app"><main><div className="notice">Verificando sesión…</div></main></div>;
   if (!session) return <LoginScreen siioMode={siioShell} />;
+  const salirDeTodo = () => { salirDeSecurityOps(); setSinPerfil(false); setRequiereCodigo(false); setData(null); void supabaseBrowser.auth.signOut(); };
+  if (requiereCodigo && sesionSO) return <ActivarCodigo email={sesionSO.email} idToken={sesionSO.idToken} onSalir={salirDeTodo} />;
   if (sinPerfil) return <SinAccesoSiio email={session.user?.email || ''} onSalir={() => { salirDeSecurityOps(); setSinPerfil(false); setData(null); void supabaseBrowser.auth.signOut(); }} />;
   if (passwordRecovery) return <PasswordResetScreen onDone={() => setPasswordRecovery(false)} />;
   const currentProfile = viewData?.currentProfile || null;
@@ -586,6 +593,47 @@ function PasswordResetScreen({ onDone }: { onDone: () => void }) {
   </IngresoMarca>;
 }
 
+function ActivarCodigo({ email, idToken, onSalir }: { email: string; idToken: string; onSalir: () => void }) {
+  const [paso, setPaso] = useState<{ secreto: string; sesion: string; qr: string } | null>(null);
+  const [codigo, setCodigo] = useState('');
+  const [aviso, setAviso] = useState<{ tipo: 'error' | 'info'; texto: string } | null>(null);
+  const [trabajando, setTrabajando] = useState(false);
+  const [listo, setListo] = useState(false);
+  const empezar = async () => {
+    setAviso(null); setTrabajando(true);
+    try { const r = await empezarInscripcionCodigo(idToken); setPaso({ secreto: r.secreto, sesion: r.sesion, qr: await QRCode.toDataURL(r.enlace, { margin: 1, width: 200 }) }); }
+    catch (error) { setAviso({ tipo: 'error', texto: error instanceof Error ? error.message : String(error) }); }
+    finally { setTrabajando(false); }
+  };
+  const terminar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paso) return;
+    setAviso(null); setTrabajando(true);
+    try { await terminarInscripcionCodigo(idToken, paso.sesion, codigo.replace(/\s/g, '')); setListo(true); }
+    catch (error) { setAviso({ tipo: 'error', texto: error instanceof Error ? error.message : String(error) }); }
+    finally { setTrabajando(false); }
+  };
+  if (listo) return <IngresoMarca titulo="Código activado" subtitulo="Desde ahora entras con tu clave y el código.">
+    <div className="sn-sin-acceso"><AvisoIngreso tipo="info">Listo. Sal y vuelve a entrar: después de la clave, el SIIO te pedirá el código de la aplicación.</AvisoIngreso>
+      <button type="button" className="sn-ingreso-entrar" onClick={onSalir}>Salir y volver a entrar<ChevronRight aria-hidden="true" /></button></div>
+  </IngresoMarca>;
+  return <IngresoMarca titulo="Activa el código de 6 dígitos" subtitulo="Quien administra el SIIO entra con clave y código.">
+    <div className="sn-sin-acceso">
+      {aviso && <AvisoIngreso tipo={aviso.tipo}>{aviso.texto}</AvisoIngreso>}
+      {!paso && <>
+        <AvisoIngreso tipo="info">La cuenta <strong>{email}</strong> administra el SIIO. Para protegerla, instala en tu celular una aplicación de autenticación (Google Authenticator o Microsoft Authenticator) y oprime «Empezar».</AvisoIngreso>
+        <button type="button" className="sn-ingreso-entrar" disabled={trabajando} onClick={() => void empezar()}>{trabajando ? 'Preparando…' : <>Empezar<ChevronRight aria-hidden="true" /></>}</button>
+      </>}
+      {paso && <form onSubmit={terminar}>
+        <AvisoIngreso tipo="info">Escanea este código con la aplicación. Si no puedes, escribe en ella esta clave: <strong className="sn-codigo-secreto">{paso.secreto}</strong></AvisoIngreso>
+        <img src={paso.qr} alt="Código QR para la aplicación de autenticación" width={200} height={200} style={{ display: 'block', margin: '12px auto', background: '#fff', padding: 8 }} />
+        <label>Código que muestra la aplicación<span className="sn-ingreso-campo"><Lock aria-hidden="true" /><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required value={codigo} onChange={e=>setCodigo(e.target.value)} placeholder="123 456" /></span></label>
+        <button className="sn-ingreso-entrar" disabled={trabajando}>{trabajando ? 'Activando…' : <>Activar<ChevronRight aria-hidden="true" /></>}</button>
+      </form>}
+      <button type="button" className="sn-ingreso-olvido" onClick={onSalir}>Salir</button>
+    </div>
+  </IngresoMarca>;
+}
 function SinAccesoSiio({ email, onSalir }: { email: string; onSalir: () => void }) {
   return <IngresoMarca titulo="No tienes acceso al SIIO" subtitulo="Tu cuenta no tiene un perfil en esta aplicación.">
     <div className="sn-sin-acceso">
@@ -599,6 +647,9 @@ function LoginScreen(_props: { siioMode?: boolean }) {
   const [password, setPassword] = useState('');
   const [aviso, setAviso] = useState<{ tipo: 'error' | 'info'; texto: string } | null>(null);
   const [ingresando, setIngresando] = useState(false);
+  // Doble factor: después de la clave, Google pide el código de 6 dígitos de la aplicación del celular.
+  const [pendiente, setPendiente] = useState<PendienteCodigo | null>(null);
+  const [codigo, setCodigo] = useState('');
   // Ensayo del inicio de sesión común: solo aparece donde el servidor lo habilita (Google, no Vercel).
   const [eleccionSecurityOps, setConSecurityOps] = useState(false);
   const [securityOpsDisponible, setSecurityOpsDisponible] = useState(false);
@@ -613,13 +664,24 @@ function LoginScreen(_props: { siioMode?: boolean }) {
     setIngresando(true);
     if (conSecurityOps) {
       try { await entrarConSecurityOps(normalizedEmail, password); }
-      catch (error) { setAviso({ tipo: 'error', texto: error instanceof Error ? error.message : String(error) }); }
+      catch (error) {
+        if (error instanceof FaltaCodigo) { setPendiente(error.datos); setCodigo(''); setAviso({ tipo: 'info', texto: 'Escribe el código de 6 dígitos de tu aplicación de autenticación.' }); }
+        else setAviso({ tipo: 'error', texto: error instanceof Error ? error.message : String(error) });
+      }
       finally { setIngresando(false); }
       return;
     }
     const { error } = await supabaseBrowser.auth.signInWithPassword({ email: normalizedEmail, password });
     setIngresando(false);
     if (error) setAviso({ tipo: 'error', texto: error.message === 'Invalid login credentials' ? 'Correo o clave incorrectos.' : error.message });
+  };
+  const enviarCodigo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendiente) return;
+    setAviso(null); setIngresando(true);
+    try { await confirmarCodigo(pendiente, codigo.replace(/\s/g, '')); }
+    catch (error) { setAviso({ tipo: 'error', texto: error instanceof Error ? error.message : String(error) }); }
+    finally { setIngresando(false); }
   };
   const resetPassword = async () => {
     if (!normalizedEmail) { setAviso({ tipo: 'info', texto: 'Escribe tu correo electrónico para enviarte el enlace de recuperación.' }); return; }
@@ -632,6 +694,14 @@ function LoginScreen(_props: { siioMode?: boolean }) {
     const { error } = await supabaseBrowser.auth.resetPasswordForEmail(normalizedEmail, { redirectTo: window.location.origin });
     setAviso(error ? { tipo: 'error', texto: error.message } : { tipo: 'info', texto: 'Te enviamos un enlace para restablecer la clave. Revisa tu correo.' });
   };
+  if (pendiente) return <IngresoMarca titulo="Código de verificación" subtitulo="Tu cuenta tiene doble factor.">
+    <form onSubmit={enviarCodigo}>
+      {aviso && <AvisoIngreso tipo={aviso.tipo}>{aviso.texto}</AvisoIngreso>}
+      <label>Código de 6 dígitos<span className="sn-ingreso-campo"><Lock aria-hidden="true" /><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required autoFocus value={codigo} onChange={e=>setCodigo(e.target.value)} placeholder="123 456" /></span></label>
+      <button className="sn-ingreso-entrar" disabled={ingresando}>{ingresando ? 'Verificando…' : <>Entrar<ChevronRight aria-hidden="true" /></>}</button>
+      <button type="button" className="sn-ingreso-olvido" onClick={() => { setPendiente(null); setAviso(null); }}>Volver</button>
+    </form>
+  </IngresoMarca>;
   return <IngresoMarca titulo="Iniciar sesión" subtitulo={conSecurityOps && !modoDirectorio ? 'Con tu correo y la clave de SecurityOps.' : 'Ingresa tus credenciales para continuar.'}>
     <form onSubmit={submit}>
       {aviso && <AvisoIngreso tipo={aviso.tipo}>{aviso.texto}</AvisoIngreso>}
@@ -3986,7 +4056,7 @@ function UsersAdmin({ currentProfile }: { currentProfile: Profile }) {
         can_edit_customer_segment: derived.can_edit_customer_segment, can_own_opportunities: derived.can_own_opportunities,
         ...(aiProfiles.status === 'ready' ? { ai_usage_profile: form.ai_usage_profile ?? null } : {}),
       };
-      const saved = await api<(Profile & { invited?: boolean; access_link?: string | null; auth_warning?: string | null; directory_warning?: string | null; ai_usage_profile_warning?: string | null })>(editingUserId ? `/api/users?id=${encodeURIComponent(editingUserId)}` : '/api/users', { method: editingUserId ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
+      const saved = await api<(Profile & { invited?: boolean; access_link?: string | null; auth_warning?: string | null; ai_usage_profile_warning?: string | null })>(editingUserId ? `/api/users?id=${encodeURIComponent(editingUserId)}` : '/api/users', { method: editingUserId ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
       const wasEditing = !!editingUserId;
       // Rol y ciudad en Programación (Juan, 2026-11-21): después de guardar el usuario, porque dar_acceso exige que exista.
       let progWarning = '';
@@ -3997,7 +4067,7 @@ function UsersAdmin({ currentProfile }: { currentProfile: Profile }) {
       }
       setForm(emptyUserForm); setEditingUserId(null); await load();
       const mailStatus = saved.access_link ? ` Si el correo no llega, comparte este enlace de acceso: ${saved.access_link}` : (saved.invited ? ' Correo de acceso enviado.' : '');
-      const warning = `${saved.auth_warning ? ` ${saved.auth_warning}` : ''}${saved.directory_warning ? ` ${saved.directory_warning}` : ''}${saved.ai_usage_profile_warning ? ` ${saved.ai_usage_profile_warning}` : ''}${progWarning}`;
+      const warning = `${saved.auth_warning ? ` ${saved.auth_warning}` : ''}${saved.ai_usage_profile_warning ? ` ${saved.ai_usage_profile_warning}` : ''}${progWarning}`;
       setStatus(wasEditing ? `Usuario actualizado.${mailStatus}${warning}` : `Usuario guardado.${mailStatus}${warning}`);
     } catch (err) { setStatus(err instanceof Error ? err.message : String(err)); }
   };
