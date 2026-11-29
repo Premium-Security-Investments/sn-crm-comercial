@@ -142,9 +142,8 @@ import { TENDER_CORE_SERVICE_TERMS, TENDER_DISQUALIFYING_TERMS, TENDER_NON_COMME
 import { evaluateTenderFit } from '../verticales/licitaciones/tender-fit-policy.js';
 import { assertPublicActuationType, PUBLIC_ACTUATION_TYPES } from '../verticales/licitaciones/tender-actuation-types.js';
 import { buildAgt002AnalysisConfig } from '../verticales/licitaciones/agt002-analysis-config.js';
-import { firebaseLoginProjectId, isFirebaseIdTokenFor, verifyFirebaseIdToken } from '../verticales/acceso/sesion-firebase.js';
-import { createDirectorioCuentas, loginDirectorioActivo } from '../verticales/acceso/directorio-cuentas.js';
-import { esPerfilConPoder } from '../verticales/acceso/marca-siio.js';
+import { decidirSesionDirectorio, firebaseLoginProjectId, isFirebaseIdTokenFor, verifyFirebaseIdToken } from '../verticales/acceso/sesion-firebase.js';
+import { loginDirectorioActivo } from '../verticales/acceso/modo-directorio.js';
 import { cabecerasSeguridad, lectorReporteCsp, recibirReporteCsp, CSP_REPORT_PATH, CSP_REPORT_CONTENT_TYPES } from '../verticales/acceso/cabeceras-seguridad.js';
 import { getAgt002VercelControlPlaneIdentity } from '../verticales/licitaciones/agt002-vercel-control-plane-identity.js';
 import { createAgt002AnalysisObservability } from '../verticales/licitaciones/agt002-analysis-observability.js';
@@ -481,7 +480,7 @@ function sendError(res, error, status = 500) {
     return res.status(503).json({ error: 'La fundación de análisis documental no está disponible.', code: 'TENDER_ANALYSIS_FOUNDATION_UNAVAILABLE' });
   }
   if (error?.stage && error?.code) return res.status(status).json({ error: error.message, stage: error.stage, code: error.code });
-  if (error?.code === 'CLIENT_NAME_DUPLICATE' || error?.code === 'CLIENT_REFERENCE_INVALID' || error?.code === 'SIIO_SIN_PERFIL') return res.status(status).json({ error: error.message, code: error.code });
+  if (error?.code === 'CLIENT_NAME_DUPLICATE' || error?.code === 'CLIENT_REFERENCE_INVALID' || error?.code === 'SIIO_SIN_PERFIL' || error?.code === 'SIIO_REQUIERE_2FA' || error?.code === 'SIIO_ENTRAR_DE_NUEVO') return res.status(status).json({ error: error.message, code: error.code });
   console.error(error);
   return res.status(status).json({ error: error?.message || String(error) });
 }
@@ -1032,6 +1031,7 @@ export async function getAuthContext(req) {
   const firebaseProject = firebaseLoginProjectId(process.env);
   const viaFirebase = Boolean(firebaseProject && isFirebaseIdTokenFor(token, firebaseProject));
   let userData;
+  let directorioClaims = null;
   if (viaFirebase) {
     let identity;
     try {
@@ -1043,7 +1043,23 @@ export async function getAuthContext(req) {
       throw error;
     }
     userData = { user: { id: `firebase:${identity.uid}`, email: identity.email, provider: 'firebase' } };
+    directorioClaims = identity.claims;
+    // Sin el acceso que da SecurityOps no se consulta nada más (ni siquiera si existe un perfil con ese correo).
+    if (directorioClaims?.siio !== true) {
+      const error = new Error('Esta cuenta no tiene acceso al SIIO.');
+      error.status = 403;
+      error.code = 'SIIO_SIN_PERFIL';
+      throw error;
+    }
   } else {
+    // (1) Con el cambio definitivo encendido, solo vale la sesión del directorio común: una sesión vieja de Supabase
+    // no puede entrar por la puerta de atrás (sin la marca de SecurityOps ni el código de los administradores).
+    if (loginDirectorioActivo(process.env)) {
+      const error = new Error('El SIIO cambió de inicio de sesión. Vuelva a entrar.');
+      error.status = 401;
+      error.code = 'SIIO_ENTRAR_DE_NUEVO';
+      throw error;
+    }
     const { data, error: userError } = await database.auth.getUser(token);
     if (userError || !data?.user?.id) {
       const error = new Error('Sesión inválida o vencida.');
@@ -1060,11 +1076,24 @@ export async function getAuthContext(req) {
     throw authContextUnavailable(error);
   }
   if (!profile || profile.active !== true) {
-    const error = new Error('El usuario no tiene perfil comercial activo.');
+    const error = new Error(viaFirebase ? 'Esta cuenta no tiene acceso al SIIO.' : 'El usuario no tiene perfil comercial activo.');
     error.status = 403;
     // La pantalla lo reconoce para mostrar «No tienes acceso al SIIO» (p. ej. un guarda que entra con su cuenta del directorio).
     error.code = 'SIIO_SIN_PERFIL';
     throw error;
+  }
+  if (viaFirebase) {
+    // Acceso al SIIO decidido por SecurityOps (marca `siio`) y código de 6 dígitos para quien lo administra.
+    const decisionDirectorio = decidirSesionDirectorio({ claims: directorioClaims, role: profile.role });
+    if (!decisionDirectorio.permitir) {
+      if (decisionDirectorio.codigo === 'SIIO_REQUIERE_2FA') console.info('siio_2fa_requerido', { cuenta: userData.user.id, perfil: profile.id });
+      const error = new Error(decisionDirectorio.codigo === 'SIIO_REQUIERE_2FA'
+        ? 'Para administrar el SIIO hay que entrar con el código de 6 dígitos.'
+        : 'Esta cuenta no tiene acceso al SIIO.');
+      error.status = 403;
+      error.code = decisionDirectorio.codigo;
+      throw error;
+    }
   }
   // Barrera global del rol de solo consulta: cualquier método que no sea de lectura se rechaza aquí, antes de cualquier
   // ruta (CRM, SIIO, Licitaciones/AGT-002, usuarios, IA). Las acciones de access-control.js ya lo excluyen; esto es el
@@ -6228,6 +6257,18 @@ export function __resetLastSeenTouchesForTests() { lastSeenTouchedDayByProfile.c
 // Inicio de sesión común (ensayo, 26-nov): la pantalla de entrada pregunta si puede ofrecer «Entrar con la cuenta de
 // SecurityOps». Solo responde habilitado donde están las dos variables (Cloud Run); en Vercel responde apagado.
 // La llave es la llave pública de navegador de Firebase de SecurityOps (restringida por dirección y por API).
+// Constancia en el servidor de que alguien activó el código de 6 dígitos desde el SIIO (la inscripción ocurre entre el
+// navegador y Google). Solo con una sesión válida del directorio; no recibe ni guarda ningún secreto.
+app.post('/api/acceso/codigo-activado', async (req, res) => {
+  try {
+    const projectId = firebaseLoginProjectId(process.env);
+    const token = getBearerToken(req);
+    if (!projectId || !token || !isFirebaseIdTokenFor(token, projectId)) return res.status(204).end();
+    const identity = await verifyFirebaseIdToken(token, { projectId });
+    console.info('siio_codigo_activado', { cuenta: `firebase:${identity.uid}`, correo: identity.email });
+    res.status(204).end();
+  } catch { res.status(204).end(); }
+});
 app.get('/api/acceso/securityops', (_req, res) => {
   const projectId = firebaseLoginProjectId(process.env);
   const apiKey = typeof process.env.SIIO_FIREBASE_LOGIN_API_KEY === 'string' ? process.env.SIIO_FIREBASE_LOGIN_API_KEY.trim() : '';
@@ -10412,58 +10453,11 @@ async function confirmAuthUserIfNeeded(database, user) {
   return data?.user || user;
 }
 
-// Cambio definitivo del inicio de sesión (SIIO_LOGIN_DIRECTORIO=on): la cuenta vive en el directorio común. Se crea o se
-// reconoce por correo; nunca se borra ni se desactiva desde el SIIO (desactivar en el SIIO quita solo el SIIO). El acceso
-// se entrega con el correo de Google para poner la clave; si no sale, con el enlace para compartirlo a mano.
-export async function ensureProfileDirectoryAfterCommit({ email, nombre, password, active, sendInvite, req, directorio = null }) {
-  const result = { invited: false, accessLink: null, authWarning: null };
-  if (!active || (!sendInvite && !password)) return result;
-  try {
-    const cuentas = directorio || createDirectorioCuentas({ projectId: firebaseLoginProjectId(process.env) });
-    // En el directorio común la clave no la escribe el administrador (política de claves y regla acordada con Fabián):
-    // la persona la pone con el enlace al correo. Una clave escrita en el formulario se ignora y se avisa.
-    const cuenta = await cuentas.asegurar({ email, nombre });
-    if (cuenta.disabled) {
-      result.authWarning = 'La cuenta de esta persona está cerrada en el directorio común. Ábrala allí antes de darle acceso al SIIO.';
-      return result;
-    }
-    const continueUrl = getPublicAppUrl(req);
-    if (password) result.authWarning = 'En el directorio común la clave no la escribe el administrador: se envió el enlace para que la persona ponga la suya.';
-    if (sendInvite || password) {
-      try { result.invited = await cuentas.enviarCorreoDeClave(email, continueUrl); }
-      catch (error) { console.error('directorio_correo_de_clave_fallo', { code: error?.code }); }
-    }
-    if (sendInvite && !result.invited) result.accessLink = await cuentas.enlaceDeClave(email, continueUrl).catch(() => null);
-  } catch (error) {
-    console.error('directorio_aprovisionamiento_fallo', { code: error?.code });
-    result.authWarning = 'El perfil quedó guardado, pero la cuenta del directorio común no pudo prepararse. Reintente el envío desde Usuarios y permisos.';
-  }
-  return result;
-}
-
-// Marca «SIIO» en el directorio común (verticales/acceso/marca-siio.js, acordado con Fabián 28-nov). Se pone o se quita
-// cada vez que un administrador guarda un perfil; solo si la cuenta ya existe en el directorio. Fuera de Google (Vercel)
-// no hay credencial y se omite sin ruido. Nunca bloquea el guardado: si falla, devuelve un aviso.
-export async function syncProfileDirectoryMark({ email, active, role, directorio = null }) {
-  try {
-    const projectId = firebaseLoginProjectId(process.env);
-    if (!projectId && !directorio) return null;
-    const cuentas = directorio || createDirectorioCuentas({ projectId });
-    const resultado = await cuentas.sincronizarMarcaSiio(email, { activo: active === true, poder: active === true && esPerfilConPoder(role) });
-    if (resultado.estado === 'marcada' || resultado.estado === 'desmarcada') {
-      console.info('siio_marca_directorio', { estado: resultado.estado, poder: Boolean(resultado.marcas?.siio_poder) });
-    }
-    return null;
-  } catch (error) {
-    if (error?.code === 'directorio_sin_credencial') return null;
-    console.error('siio_marca_directorio_fallo', { code: error?.code });
-    return 'El perfil quedó guardado, pero no se pudo actualizar su marca en el directorio común. Vuelva a guardarlo para reintentar.';
-  }
-}
-
 export async function ensureProfileAuthAfterCommit(database, { targetProfileId, email, password, userMetadata, active, sendInvite, req }) {
+  // Con el inicio de sesión común, la cuenta y el acceso los da SecurityOps (Administración › Accesos al SIIO): el SIIO
+  // ya no crea cuentas ni pone marcas. Solo guarda el perfil y avisa a quién pedirle el acceso.
   if (loginDirectorioActivo(process.env)) {
-    return ensureProfileDirectoryAfterCommit({ email, nombre: userMetadata?.full_name, password, active, sendInvite, req });
+    return { invited: false, accessLink: null, authWarning: active ? 'Perfil guardado. Para entrar, el superadministrador de SecurityOps debe darle acceso al SIIO (Administración › Accesos al SIIO).' : null };
   }
   const result = { invited: false, accessLink: null, authWarning: null };
   if (!active || (!sendInvite && !password)) return result;
@@ -10875,8 +10869,7 @@ app.post('/api/users', async (req, res) => {
     const aiUsageProfileWarning = aiUsageProfile.present ? await persistAiUsageProfile(database, { profileId: row.id, value: aiUsageProfile.value, currentValue: storedAiUsageProfile, actorProfileId: currentProfile.id }) : null;
     const programacionAccessWarning = programacionAccess.present ? await persistProgramacionAccess(database, { profileId: row.id, value: programacionAccess.value, actorProfileId: currentProfile.id }) : null;
     const authResult = await ensureProfileAuthAfterCommit(database, { targetProfileId: row.id, email: microsoft_email, password, userMetadata, active, sendInvite: send_invite, req });
-    const directoryWarning = await syncProfileDirectoryMark({ email: microsoft_email, active, role });
-    res.status(201).json({ ...row, ...access, invited: authResult.invited, access_link: authResult.accessLink, auth_warning: authResult.authWarning, directory_warning: directoryWarning, ai_usage_profile_warning: aiUsageProfileWarning, programacion_access_warning: programacionAccessWarning });
+    res.status(201).json({ ...row, ...access, invited: authResult.invited, access_link: authResult.accessLink, auth_warning: authResult.authWarning, ai_usage_profile_warning: aiUsageProfileWarning, programacion_access_warning: programacionAccessWarning });
   } catch (error) { sendAuthError(res, error); }
 });
 
@@ -10952,8 +10945,7 @@ app.patch('/api/users', async (req, res) => {
     const aiUsageProfileWarning = aiUsageProfile.present ? await persistAiUsageProfile(database, { profileId: row.id, value: aiUsageProfile.value, currentValue: storedAiUsageProfile, actorProfileId: currentProfile.id }) : null;
     const programacionAccessWarning = programacionAccess.present ? await persistProgramacionAccess(database, { profileId: row.id, value: programacionAccess.value, actorProfileId: currentProfile.id }) : null;
     const authResult = await ensureProfileAuthAfterCommit(database, { targetProfileId: row.id, email: microsoft_email, password, userMetadata, active, sendInvite: send_invite, req });
-    const directoryWarning = await syncProfileDirectoryMark({ email: microsoft_email, active, role });
-    res.json({ ...row, ...access, invited: authResult.invited, access_link: authResult.accessLink, auth_warning: authResult.authWarning, directory_warning: directoryWarning, ai_usage_profile_warning: aiUsageProfileWarning, programacion_access_warning: programacionAccessWarning });
+    res.json({ ...row, ...access, invited: authResult.invited, access_link: authResult.accessLink, auth_warning: authResult.authWarning, ai_usage_profile_warning: aiUsageProfileWarning, programacion_access_warning: programacionAccessWarning });
   } catch (error) { sendAuthError(res, error); }
 });
 
