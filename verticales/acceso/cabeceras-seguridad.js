@@ -2,8 +2,7 @@
 // abiertas las puertas que SecurityOps ya cerró. Antes el SIIO no mandaba ninguna y anunciaba «X-Powered-By: Express».
 //
 // - Se aplican de una vez: HSTS, X-Frame-Options DENY (+ frame-ancestors), nosniff, Referrer-Policy, COOP/CORP, sin X-Powered-By.
-// - La CSP va en modo «solo reportar» (Content-Security-Policy-Report-Only): registra lo que bloquearía sin bloquear, para
-//   no dejar a nadie sin SIIO por un origen olvidado. Se pasa a bloquear cuando los reportes estén limpios.
+// - La CSP bloquea (desde el 1-dic-2026, tras días en «solo reportar» sin reportes) y sigue reportando lo que bloquea.
 //   Inventario de orígenes (27-nov, src/): Supabase (datos, archivos firmados), Firebase Auth REST (identitytoolkit,
 //   securetoken), Google Fonts (programacion.css). Las descargas usan blob: del propio navegador.
 import helmet from 'helmet';
@@ -37,7 +36,8 @@ export function cspDirectives(environment = process.env) {
 
 export function cabecerasSeguridad(environment = process.env) {
   return helmet({
-    contentSecurityPolicy: { useDefaults: false, reportOnly: true, directives: cspDirectives(environment) },
+    // Bloqueando desde el 1-dic-2026: 0 reportes en uso real (28-nov a 30-nov, siio.sn). Sigue reportando a /api/csp-report.
+    contentSecurityPolicy: { useDefaults: false, reportOnly: false, directives: cspDirectives(environment) },
     strictTransportSecurity: { maxAge: 31_536_000, includeSubDomains: false, preload: false },
     frameguard: { action: 'deny' },
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
