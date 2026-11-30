@@ -31,10 +31,10 @@ test('respuesta de la API: cabeceras de seguridad y sin X-Powered-By', async () 
   assert.equal(res.headers.get('cross-origin-opener-policy'), 'same-origin');
 });
 
-test('CSP en modo solo reportar (no bloquea) y con los orígenes del inventario', async () => {
+test('CSP bloqueando y con los orígenes del inventario', async () => {
   const res = await fetch(`${base}/api/acceso/securityops`);
-  assert.equal(res.headers.get('content-security-policy'), null, 'todavía no bloquea');
-  const csp = res.headers.get('content-security-policy-report-only');
+  assert.equal(res.headers.get('content-security-policy-report-only'), null, 'ya no es solo reportar');
+  const csp = res.headers.get('content-security-policy');
   assert.ok(csp);
   for (const parte of [
     "default-src 'self'",
