@@ -5,7 +5,7 @@ import test from 'node:test';
 import AdmZip from 'adm-zip';
 import { extractTenderDocumentText, isArchiveSystemEntry } from '../verticales/licitaciones/tender-document-text-extraction.js';
 import {
-  TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION, legacyOfficeRepairable, readLegacyOfficeDocument, runTenderDocumentLegacyOfficePass,
+  SEGUNDA_LECTURA_REVISION, TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION, legacyOfficeRepairable, readLegacyOfficeDocument, runTenderDocumentLegacyOfficePass,
   selectLegacyOfficeCandidates, upgradeLegacyOfficeArchive,
 } from '../verticales/licitaciones/tender-document-legacy-office.js';
 
@@ -59,7 +59,7 @@ test('sólo se intenta lo que la conversión arregla, y una sola vez', () => {
   const rows = [
     { id: 'e1', document_version_id: 'v1', extractor_version: 'tender-document-text-extraction@3', status: 'gap', char_count: 0, metadata: { gap_reason: 'archive_incomplete_extraction', internal_gaps: [{ entry_name: 'a.doc', gap_reason: 'unsupported_type' }] }, created_at: '2026-11-12' },
     { id: 'e2', document_version_id: 'v2', extractor_version: 'tender-document-text-extraction@3', status: 'gap', char_count: 0, metadata: { gap_reason: 'unsupported_type' }, created_at: '2026-11-11' },
-    { id: 'e3', document_version_id: 'v2', extractor_version: TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION, status: 'gap', char_count: 0, metadata: { gap_reason: 'legacy_office_conversion_failed' }, created_at: '2026-11-13' },
+    { id: 'e3', document_version_id: 'v2', extractor_version: TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION, status: 'gap', char_count: 0, metadata: { gap_reason: 'legacy_office_conversion_failed', revision: SEGUNDA_LECTURA_REVISION }, created_at: '2026-11-13' },
   ];
   assert.deepEqual(selectLegacyOfficeCandidates(versions, rows).map(row => row.id), ['v1'], 'v2 ya se intentó');
 });

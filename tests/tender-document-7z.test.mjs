@@ -8,7 +8,9 @@ import AdmZip from 'adm-zip';
 import {
   evaluateSevenZipListing, extractTenderDocumentText, parseSevenZipTechnicalListing,
 } from '../verticales/licitaciones/tender-document-text-extraction.js';
-import { legacyOfficeRepairable, readLegacyOfficeDocument, selectLegacyOfficeCandidates } from '../verticales/licitaciones/tender-document-legacy-office.js';
+import {
+  SEGUNDA_LECTURA_REVISION, TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION, legacyOfficeRepairable, readLegacyOfficeDocument, selectLegacyOfficeCandidates,
+} from '../verticales/licitaciones/tender-document-legacy-office.js';
 
 const require = createRequire(import.meta.url);
 
@@ -75,10 +77,11 @@ test('los límites se miden sobre lo declarado, antes de descomprimir', () => {
     '--', 'Path = /paquete/in.7z', 'Type = 7z', 'Physical Size = 1000', 'Solid = +', '',
     '----------', 'Path = carpeta', 'Folder = +', 'Size = 0', 'Attributes = D', '',
     'Path = carpeta/Pliego.pdf', 'Folder = -', 'Size = 5000', 'Packed Size = 900', 'Attributes = A', 'Encrypted = -', '',
-    'Path = Aviso.png', 'Size = 800', 'Packed Size = ', 'Attributes = A',
+    'Path = Aviso.png', 'Size = 800', 'Packed Size = ', 'Attributes = A', '',
+    'Path = 002Borradores', 'Size = 0', 'Packed Size = 0', 'Attributes = RDAP', 'Encrypted = -',
   ]);
   assert.equal(listing.physicalSize, 1000);
-  assert.deepEqual(listing.entries.map(entry => [entry.name, entry.size, entry.isDirectory]), [['carpeta', 0, true], ['carpeta/Pliego.pdf', 5000, false], ['Aviso.png', 800, false]]);
+  assert.deepEqual(listing.entries.map(entry => [entry.name, entry.size, entry.isDirectory]), [['carpeta', 0, true], ['carpeta/Pliego.pdf', 5000, false], ['Aviso.png', 800, false], ['002Borradores', 0, true]], '«RDAP» es carpeta (solo lectura)');
   assert.equal(evaluateSevenZipListing(listing), null);
   const policy = { maxEntryCount: 300, maxEntryExpandedBytes: 25e6, maxTotalExpandedBytes: 50e6, maxCompressionRatio: 300 };
   assert.equal(evaluateSevenZipListing({ physicalSize: 10, entries: [{ name: 'a.pdf', size: 10_000, isDirectory: false }] }, policy), 'compression_ratio_exceeded');
@@ -119,4 +122,27 @@ test('si el OCR no saca nada legible, el paquete sigue en «gap» (no se inventa
   const read = await readLegacyOfficeDocument({ name: '004Definitivos.7z' }, paquete, { ocr: { image: async () => '|| ~~ ..', pdf: async () => '' } });
   assert.equal(read.result.status, 'gap');
   assert.deepEqual(read.result.metadata.internal_gaps, [{ entry_name: '036Aviso.png.ocr.txt', gap_reason: 'empty_extraction' }]);
+});
+
+test('una carpeta del 7z no se lee como archivo aunque la ficha no lo diga, y un error del WebAssembly es un «gap» tipado', async () => {
+  const paquete = await sevenZipOf({ '002Borradores/013PLiegoCondiciones.txt': 'PLIEGO', '002Borradores/0023Contrato.txt': 'MINUTA' });
+  const result = await extractTenderDocumentText(paquete, '002Borradores.7z');
+  assert.equal(result.status, 'ok');
+  assert.equal(result.metadata.entry_count, 2);
+  const truncado = await extractTenderDocumentText(paquete.subarray(0, Math.floor(paquete.length / 2)), 'truncado.7z');
+  assert.equal(truncado.status, 'gap');
+  assert.equal(truncado.metadata.gap_reason, 'archive_unreadable');
+  assert.doesNotMatch(String(truncado.metadata.error || ''), /object Object/);
+  assert.ok(!process.exitCode, 'un 7z dañado no deja el proceso como fallido');
+});
+
+test('un intento fallido de una revisión vieja se repite una vez; el de la revisión actual o uno bueno, no', () => {
+  const versions = [{ id: 'v7z', name: '002Borradores.7z', current: true, storage_path: 'p', created_at: '2026-11-29' }];
+  const carga = { id: 'e0', document_version_id: 'v7z', extractor_version: 'tender-document-text-extraction@3', status: 'gap', char_count: 0, metadata: { gap_reason: 'unsupported_type' }, created_at: '2026-11-29' };
+  const fallidoViejo = { id: 'e1', document_version_id: 'v7z', extractor_version: TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION, status: 'gap', char_count: 0, metadata: { gap_reason: 'extraction_error', error: '[object Object]' }, created_at: '2026-12-01T22:00:00Z' };
+  assert.deepEqual(selectLegacyOfficeCandidates(versions, [carga, fallidoViejo]).map(row => row.id), ['v7z'], 'el del 1-dic se repite');
+  const fallidoNuevo = { ...fallidoViejo, id: 'e2', metadata: { ...fallidoViejo.metadata, revision: SEGUNDA_LECTURA_REVISION } };
+  assert.deepEqual(selectLegacyOfficeCandidates(versions, [carga, fallidoViejo, fallidoNuevo]), [], 'con la revisión actual ya no');
+  const bueno = { ...fallidoViejo, id: 'e3', status: 'ok', char_count: 10, metadata: {} };
+  assert.deepEqual(selectLegacyOfficeCandidates(versions, [carga, bueno]), [], 'lo que salió bien no se repite');
 });

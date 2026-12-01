@@ -60,9 +60,18 @@ export function legacyOfficeRepairable(version, extraction) {
 }
 
 /** Versiones vigentes cuya lectura canónica es un «gap» que la conversión arregla y que esta lectura no ha intentado. Pura. */
+// Revisión del código de esta segunda lectura. Un intento que quedó en «gap» con una revisión anterior se repite UNA vez
+// con la nueva (el 1-dic, «002Borradores.7z» de Popayán falló por una carpeta marcada «RDAP»; corregido en la revisión 2).
+// Lo que ya salió bien no se repite. Sube cuando un arreglo cambia lo que esta lectura puede abrir.
+export const SEGUNDA_LECTURA_REVISION = 2;
+
 export function selectLegacyOfficeCandidates(versions, extractionRows, { limit = 2 } = {}) {
-  const canonical = selectCanonicalExtractionsByDocumentVersion(extractionRows);
-  const tried = new Set(extractionRows.filter(row => row.extractor_version === TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION).map(row => row.document_version_id));
+  const isOwn = row => row.extractor_version === TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION;
+  // Si se puede arreglar se juzga por la primera lectura (la de la carga), no por un intento propio fallido.
+  const canonical = selectCanonicalExtractionsByDocumentVersion(extractionRows.filter(row => !isOwn(row)));
+  const tried = new Set(extractionRows
+    .filter(row => isOwn(row) && (row.status === 'ok' || Number(row.metadata?.revision || 1) >= SEGUNDA_LECTURA_REVISION))
+    .map(row => row.document_version_id));
   return versions
     .filter(version => version.current && version.storage_path && !tried.has(version.id))
     .filter(version => legacyOfficeRepairable(version, canonical.get(version.id)))
@@ -176,7 +185,7 @@ function extractionParams(version, { result, converted, ocr = [] }) {
   return {
     p_opportunity_id: version.opportunity_id, p_tender_id: version.tender_id, p_document_version_id: version.id,
     p_extractor_version: TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION, p_parser: `${ocr.length ? 'tesseract+' : ''}libreoffice+${result.parser}`,
-    p_metadata: { ...result.metadata, legacy_office: true, converted, ocr }, p_actor_id: version.actor_id,
+    p_metadata: { ...result.metadata, legacy_office: true, converted, ocr, revision: SEGUNDA_LECTURA_REVISION }, p_actor_id: version.actor_id,
     p_status: ok ? 'ok' : 'gap', p_extracted_text: ok ? result.text : null, p_text_hash: ok ? result.text_hash : null,
     p_char_count: ok ? [...result.text].length : 0, p_text_byte_count: ok ? Buffer.byteLength(result.text, 'utf8') : 0,
     p_gap_reason: ok ? null : result.metadata?.gap_reason || 'extraction_error',
