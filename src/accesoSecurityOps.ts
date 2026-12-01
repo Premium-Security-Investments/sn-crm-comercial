@@ -32,7 +32,7 @@ function guardar(sesion: SesionSecurityOps | null) {
   temporizador = null;
   if (sesion) {
     const espera = Math.max(10_000, sesion.venceEn - Date.now() - MARGEN_MS);
-    temporizador = setTimeout(() => { void renovar(sesion); }, espera);
+    temporizador = setTimeout(() => { void renovarUnaVez(sesion); }, espera);
   }
   oyentes.forEach(oyente => oyente(sesion));
 }
@@ -159,18 +159,40 @@ export async function terminarInscripcionCodigo(idToken: string, sesion: string,
 async function renovar(anterior: SesionSecurityOps) {
   const cfg = await configSecurityOps();
   if (!cfg.enabled) { guardar(null); return; }
+  let res: Response;
   try {
-    const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(cfg.apiKey)}`, {
+    res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(cfg.apiKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: anterior.refreshToken }).toString(),
     });
-    const body = await res.json();
-    if (!res.ok || !body.id_token) throw new Error('renovacion');
-    guardar({ idToken: body.id_token, refreshToken: body.refresh_token, email: anterior.email, venceEn: Date.now() + Number(body.expires_in || 3600) * 1000 });
   } catch {
-    guardar(null);
+    // Sin red (p. ej. el computador recién despierta): no se cierra la sesión; se reintenta en unos segundos.
+    guardar(anterior);
+    return;
   }
+  const body = await res.json().catch(() => ({}));
+  // Google rechazó la renovación (cuenta desactivada, clave cambiada, acceso retirado): se cierra la sesión.
+  if (!res.ok || !body.id_token) { guardar(null); return; }
+  guardar({ idToken: body.id_token, refreshToken: body.refresh_token, email: anterior.email, venceEn: Date.now() + Number(body.expires_in || 3600) * 1000 });
+}
+
+// Varias peticiones a la vez (al volver a la pestaña) comparten una sola renovación.
+let renovando: Promise<void> | null = null;
+function renovarUnaVez(anterior: SesionSecurityOps) {
+  if (!renovando) renovando = renovar(anterior).finally(() => { renovando = null; });
+  return renovando;
+}
+
+/** Token vigente para pedirle algo al SIIO: lo renueva antes si vence en menos de 5 minutos (o si `forzar`). Sin sesión: null. */
+export async function tokenVigente(forzar = false): Promise<string | null> {
+  const sesion = sesionGuardada();
+  if (!sesion) return null;
+  if (forzar || sesion.venceEn - Date.now() <= MARGEN_MS) {
+    await renovarUnaVez(sesion);
+    return sesionGuardada()?.idToken ?? null;
+  }
+  return sesion.idToken;
 }
 
 /** Al recargar la página: si había sesión, la retoma (renovándola si ya está por vencer). */
@@ -178,7 +200,7 @@ export async function retomarSesion(): Promise<SesionSecurityOps | null> {
   const sesion = sesionGuardada();
   if (!sesion) return null;
   if (sesion.venceEn - Date.now() <= MARGEN_MS) {
-    await renovar(sesion);
+    await renovarUnaVez(sesion);
     return sesionGuardada();
   }
   guardar(sesion);
