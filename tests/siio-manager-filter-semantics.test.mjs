@@ -86,8 +86,7 @@ assert.doesNotMatch(dashboardSource, /Sistema Integrado de Información Operativ
 const globalFilters = executiveSource.match(/<section className="siio-view-filters"[\s\S]*?<\/section>/)?.[0] || '';
 assert.match(globalFilters, />Periodo financiero\s*</, 'the financial selector must be named for its true scope');
 assert.doesNotMatch(globalFilters, />Área(?: de nómina)?\s*</, 'the payroll area selector must not appear as a global executive filter');
-const payrollPanel = executiveSource.slice(executiveSource.indexOf('Nómina agregada por área'));
-assert.match(payrollPanel, />Área de nómina\s*</, 'the area selector must live inside the aggregate payroll panel');
+assert.doesNotMatch(executiveSource, />Área de nómina\s*</, 'payroll by area shows every area of the month from Avancys: no area selector (2026-12-01)');
 assert.match(dashboardSource, /routeState\.filters\.period/, 'the Board draft snapshot must follow the selected financial period');
 const executiveLogicSource = readFileSync(new URL('../src/siioExecutive.ts', import.meta.url), 'utf8');
 const boardSource = readFileSync(new URL('../src/siio/SiioBoardDraftAction.tsx', import.meta.url), 'utf8');

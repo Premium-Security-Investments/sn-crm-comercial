@@ -17,6 +17,7 @@ import { SiioPestanaOperacion } from './SiioPestanaOperacion';
 import { SiioRecommendations } from './SiioRecommendations';
 import { SiioPreguntas } from './SiioPreguntas';
 import { SiioPestanaParametros } from './SiioParametros';
+import { SiioNominaPorArea } from './SiioNominaPorArea';
 import { EstadoDeCarga, SiioPestanaCartera, SiioPestanaClientes, SiioPestanaResultados, SiioPortada, useTorreAvancys, type PestanaTorre } from './SiioTorreAvancys';
 import type { SiioFinancialMetric } from '../siioExecutive';
 import type { SiioBootstrapPayload, SiioRouteState } from './types';
@@ -27,7 +28,6 @@ function formatPeriod(period: string | null | undefined) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-const payrollMillions = (value: number | null | undefined) => `$${(Number(value || 0) / 1e6).toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`;
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -71,22 +71,10 @@ export function SiioExecutiveView({ payload, routeState, onNavigate, fuentesExtr
     sources: payload.sources,
   }, routeState.filters.period), [payload.financialMetrics, payload.payrollAggregates, payload.sources, routeState.filters.period]);
   const periodOptions = useMemo(() => uniqueOptions(payload.financialMetrics.map(metric => metric.period_month)), [payload.financialMetrics]);
-  const areaOptions = useMemo(() => uniqueOptions(payload.payrollAggregates.map(row => row.area)), [payload.payrollAggregates]);
   const selectedPeriod = snapshot.financialPeriod || '';
   // El último mes del Excel de Finanzas: hasta ahí manda su cierre; lo de después es de Avancys.
   const ultimoExcel = useMemo(() => payload.financialMetrics.map(metric => metric.period_month).filter(Boolean).sort().pop() || null, [payload.financialMetrics]);
   const financialRows = snapshot.financialRows;
-  const payrollRows = useMemo(() => payload.payrollAggregates.filter(row =>
-    (!routeState.filters.area || row.area === routeState.filters.area)
-    && (!snapshot.payrollPeriod || row.period_month === snapshot.payrollPeriod)
-  ), [payload.payrollAggregates, routeState.filters.area, snapshot.payrollPeriod]);
-  const payrollTotals = useMemo(() => payrollRows.reduce((total, row) => ({
-    people: total.people + Number(row.total_people || 0),
-    accrued: total.accrued + Number(row.total_accrued || 0),
-    deductions: total.deductions + Number(row.total_deductions || 0),
-    net: total.net + Number(row.net_total || 0),
-    alerts: total.alerts + (row.alert ? 1 : 0),
-  }), { people: 0, accrued: 0, deductions: 0, net: 0, alerts: 0 }), [payrollRows]);
   const recommendations = useMemo(() => deriveRecommendations(snapshot), [snapshot]);
   const operations = useMemo(() => deriveOperationsSummary(payload.operationsMetrics || []), [payload.operationsMetrics]);
   const followups = useFollowups();
@@ -182,30 +170,7 @@ export function SiioExecutiveView({ payload, routeState, onNavigate, fuentesExtr
         </section>
         <section className="siio-panel" aria-label="Más detalle">
           <h2>Más detalle</h2>
-          <details className="siio-plegado">
-            <summary>Nómina agregada por área (sin datos individuales)</summary>
-            <p className="siio-nota">Periodo de nómina: <strong>{formatPeriod(snapshot.payrollPeriod)}</strong> · millones de pesos{snapshot.payrollPeriod && selectedPeriod && snapshot.payrollPeriod !== selectedPeriod ? ` · el Excel va a ${formatPeriod(selectedPeriod).toLowerCase()}` : ''} · alertas de nómina agregadas: <strong>{payrollTotals.alerts}</strong>.</p>
-            <section className="siio-view-filters" aria-label="Filtro de nómina agregada">
-              <label>Área de nómina
-                <select value={routeState.filters.area} onChange={event => onNavigate(navigateSiioView('resumen', { ...routeState.filters, area: event.target.value }))}>
-                  <option value="">Todas las áreas</option>
-                  {areaOptions.map(area => <option key={area} value={area}>{area}</option>)}
-                </select>
-              </label>
-            </section>
-            {/* Una sola representación (poda de la Fase 1): la tabla del kit, que en el celular se apila. */}
-            {!payrollRows.length ? <p className="siio-nota"><strong>Sin agregados de nómina publicados.</strong> No se muestran datos individuales.</p> : <div className="siio-tabla-wrap"><table className="siio-tabla apilable">
-              <thead><tr><th>Área</th><th className="num">Personas</th><th className="num">Devengado</th><th className="num">Deducciones</th><th className="num total">Neto</th></tr></thead>
-              <tbody>{payrollRows.map(row => <tr key={`${row.period_month}:${row.area || 'sin-area'}`}>
-                <td><span className="nombre">{row.area || 'Área pendiente'}</span>{row.alert ? <span className="siio-chip marca">validar fuente</span> : null}</td>
-                <td className="num" data-etiqueta="Personas"><strong>{row.total_people || 0}</strong></td>
-                <td className="num" data-etiqueta="Devengado"><strong>{payrollMillions(row.total_accrued)}</strong></td>
-                <td className="num" data-etiqueta="Deducciones"><strong>{payrollMillions(row.total_deductions)}</strong></td>
-                <td className="num total"><strong>{payrollMillions(row.net_total)}</strong></td>
-              </tr>)}</tbody>
-              <tfoot><tr><th>Total</th><th className="num" data-etiqueta="Personas">{payrollTotals.people}</th><th className="num" data-etiqueta="Devengado">{payrollMillions(payrollTotals.accrued)}</th><th className="num" data-etiqueta="Deducciones">{payrollMillions(payrollTotals.deductions)}</th><th className="num total">{payrollMillions(payrollTotals.net)}</th></tr></tfoot>
-            </table></div>}
-          </details>
+          <SiioNominaPorArea mes={torre.torre?.mes_cerrado || null} />
           <details className="siio-plegado">
             <summary>Lo que falta para completar la Torre, y el dato que destraba cada cosa</summary>
             <SiioLoQueFalta summary={commercial} />

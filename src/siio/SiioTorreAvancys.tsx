@@ -232,7 +232,7 @@ const A_LA_VISTA = 5;
 // Primero lo guardado (al instante) y después el vivo. Un mes cerrado casi no cambia: si lo guardado tiene menos de
 // REFRESCO_MES_MS no se vuelve a pedir a Avancys, que tarda unos 20 s por mes.
 const REFRESCO_MES_MS = 6 * 3600_000;
-async function conGuardado<T extends { desde_guardado?: boolean; medido_en?: string }>(url: string, { aplicar, fallar, vigenciaMs = REFRESCO_MES_MS }: { aplicar: (datos: T) => void; fallar: () => void; vigenciaMs?: number }) {
+export async function conGuardado<T extends { desde_guardado?: boolean; medido_en?: string }>(url: string, { aplicar, fallar, vigenciaMs = REFRESCO_MES_MS }: { aplicar: (datos: T) => void; fallar: () => void; vigenciaMs?: number }) {
   let tengo = false;
   try {
     const guardado = await api<T>(`${url}&guardada=1`);
