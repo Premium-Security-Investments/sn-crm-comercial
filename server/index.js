@@ -75,6 +75,7 @@ import { cierreMandaElPliego } from '../verticales/licitaciones/tender-cierre-pl
 import { cronogramaFaltante } from '../verticales/licitaciones/tender-cronograma-faltante.js';
 import { dossierItemConsequence, isOpenDossierItem, overdueSummary } from '../verticales/licitaciones/tender-dossier-vencidos.js';
 import { buildTenderMiDia } from '../verticales/licitaciones/tender-mi-dia.js';
+import { isAgt002OurObservationLetter } from '../verticales/licitaciones/agt002-nuestras-observaciones.js';
 import { AGT002_DRAFT_BUCKET, isAgt002DraftStoragePath } from '../verticales/licitaciones/agt002-workbench-document.js';
 import { TENDER_OFFER_PACKAGE_MATRIX_NAME, buildTenderOfferPackageManifest, tenderOfferPackageIndex } from '../verticales/licitaciones/tender-offer-package.js';
 import { buildTenderOfferPreparation } from '../verticales/licitaciones/tender-offer-preparation.js';
@@ -8467,6 +8468,18 @@ async function readTenderMiDia(database, currentProfile, now = new Date()) {
   const withResult = new Set((results || []).map(row => row.opportunity_id));
   const tenders = ids.length ? await must(database.from('psi_public_tenders').select('ref,converted_opportunity_id').in('converted_opportunity_id', ids)) : [];
   const refByOpportunity = new Map(tenders.map(row => [row.converted_opportunity_id, row.ref]));
+  // Nuestras cartas de observaciones vigentes, para el aviso «sin carta» (1-dic-2026). Si no se pueden leer, no se avisa.
+  let cartasPorProceso = null;
+  if (ids.length) {
+    const { data: cartas, error: cartasError } = await database.from('psi_tender_document_versions')
+      .select('opportunity_id,name,origin,current').eq('origin', 'propio').eq('current', true).in('opportunity_id', ids);
+    if (!cartasError) {
+      cartasPorProceso = new Map();
+      for (const version of (cartas || []).filter(isAgt002OurObservationLetter)) {
+        cartasPorProceso.set(version.opportunity_id, [...(cartasPorProceso.get(version.opportunity_id) || []), version.name]);
+      }
+    }
+  }
   const ownerIds = [...new Set(open.map(row => row.owner_id).filter(Boolean))];
   const owners = ownerIds.length ? await must(database.from('psi_sales_profiles').select('id,full_name').in('id', ownerIds)) : [];
   const ownerName = new Map(owners.map(row => [row.id, String(row.full_name || '').trim().split(/\s+/)[0] || null]));
@@ -8493,6 +8506,7 @@ async function readTenderMiDia(database, currentProfile, now = new Date()) {
       recomendacion: report?.available && report.report ? report.report.recommendation?.label || null : null,
       cronograma_faltante: Boolean(report?.available && cronogramaFaltante(report.report)),
       criticos,
+      ...(cartasPorProceso ? { cartas: cartasPorProceso.get(row.id) || [] } : {}),
     });
   }
   let requisitos = [];

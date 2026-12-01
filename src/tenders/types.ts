@@ -1131,6 +1131,10 @@ export type TenderMiDiaAccion = {
   por_confirmar?: boolean;
   /** Las fuentes de la entidad no coinciden en la hora: `value` trae la más temprana (Medellín, 26-nov). */
   hora_por_confirmar?: boolean;
+  /** Plazo de observaciones: si hay carta nuestra de esa etapa en el expediente (ausente si no se pudo saber). */
+  carta?: boolean;
+  /** Faltan 2 días o menos, no está hecho y no hay carta (Popayán, 1-dic-2026). */
+  sin_carta?: boolean;
 };
 export type TenderMiDiaPendiente = {
   opportunity_id: string | null; proceso: string | null; ref: string | null; actividad: TenderMiDiaActividad; texto: string;
@@ -1143,6 +1147,7 @@ export type TenderMiDia = {
   today: string; hasta: string; procesos: number; without_access: number; hechos_disponible: boolean;
   frase: {
     observaciones: number; cierres: number; manifestaciones: { proceso: string; opportunity_id: string }[];
+    sin_carta?: { proceso: string; opportunity_id: string; texto: string; day: string; dias: number }[];
     primero: { proceso: string; texto: string; value: string; day: string; tiene_hora: boolean; opportunity_id: string; hora_por_confirmar?: boolean } | null;
   };
   actividades: {
