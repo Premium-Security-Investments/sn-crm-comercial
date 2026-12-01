@@ -708,6 +708,17 @@ async function newSevenZip(lines) {
   return sevenZipFactory({ print: line => lines.push(String(line)), printErr: () => {} });
 }
 
+// Cuando 7-Zip sale con error, el WebAssembly hace `process.exitCode = 2` en Node (no se puede desactivar): el trabajo del
+// servidor terminaría «fallido» por un paquete dañado que ya quedó como «gap». Se guarda y se restaura en cada llamada.
+function callSevenZip(sevenZip, args) {
+  const before = process.exitCode;
+  try {
+    return sevenZip.callMain(args);
+  } finally {
+    process.exitCode = before;
+  }
+}
+
 /** `7z l -slt` → cabecera del paquete y una ficha por entrada. Pura. */
 export function parseSevenZipTechnicalListing(lines) {
   const blocks = [];
@@ -733,7 +744,9 @@ export function parseSevenZipTechnicalListing(lines) {
   const entries = blocks.filter(block => Object.hasOwn(block, 'Path')).map(block => ({
     name: block.Path,
     size: declaredByteCount(block.Size),
-    isDirectory: block.Folder === '+' || /^D/.test(String(block.Attributes || '')),
+    // Los atributos de Windows van juntos antes del espacio («D», «RDAP»: solo lectura y carpeta). Popayán, 1-dic: la
+    // carpeta «002Borradores» llegó como «RDAP» y se intentó leer como archivo.
+    isDirectory: block.Folder === '+' || /D/.test(String(block.Attributes || '').split(' ')[0]),
     encrypted: block.Encrypted === '+',
   }));
   return { physicalSize: declaredByteCount(archive['Physical Size']), entries };
@@ -761,21 +774,35 @@ export function evaluateSevenZipListing(listing, policy = TENDER_DOCUMENT_ARCHIV
  * getData) para que el resto del extractor las trate igual. Lanza un «gap» tipado si el paquete no pasa los límites.
  */
 export async function readSevenZipEntries(buffer, policy = TENDER_DOCUMENT_ARCHIVE_SAFETY_POLICY) {
+  try {
+    return await readSevenZipEntriesUnguarded(buffer, policy);
+  } catch (error) {
+    if (error instanceof TenderDocumentGapError) throw error;
+    // El WebAssembly lanza objetos que no son Error (ErrnoError, ExitStatus): sin esto el «gap» quedaba como
+    // «[object Object]». Se tipa como paquete ilegible, con el código del sistema de archivos si lo trae.
+    const errno = Number.isFinite(error?.errno) ? ` (errno ${error.errno})` : '';
+    throw new TenderDocumentGapError('archive_unreadable', `El paquete 7z no se pudo leer${errno}.`);
+  }
+}
+
+async function readSevenZipEntriesUnguarded(buffer, policy) {
   const lines = [];
   const sevenZip = await newSevenZip(lines);
   sevenZip.FS.mkdir('/paquete');
   sevenZip.FS.writeFile('/paquete/in.7z', buffer);
   // `-p` sin clave: un paquete cifrado falla en vez de pedirla por consola.
-  if (sevenZip.callMain(['l', '-slt', '-p', '/paquete/in.7z']) !== 0) {
+  if (callSevenZip(sevenZip, ['l', '-slt', '-p', '/paquete/in.7z']) !== 0) {
     throw new TenderDocumentGapError('archive_unreadable', 'El paquete 7z no se pudo abrir.');
   }
   const listing = parseSevenZipTechnicalListing(lines);
   const gap = evaluateSevenZipListing(listing, policy);
   if (gap) throw new TenderDocumentGapError(gap, 'El paquete 7z excede los límites seguros o no se puede leer.');
-  if (sevenZip.callMain(['x', '-y', '-p', '-o/paquete/out', '/paquete/in.7z']) !== 0) {
+  if (callSevenZip(sevenZip, ['x', '-y', '-p', '-o/paquete/out', '/paquete/in.7z']) !== 0) {
     throw new TenderDocumentGapError('archive_unreadable', 'El paquete 7z no se pudo descomprimir.');
   }
-  return listing.entries.filter(entry => !entry.isDirectory).map(entry => {
+  // Segunda guarda: lo que el sistema de archivos dice que es carpeta no se lee como archivo.
+  const isDirOnDisk = name => sevenZip.FS.isDir(sevenZip.FS.stat(`/paquete/out/${name}`).mode);
+  return listing.entries.filter(entry => !entry.isDirectory && !isDirOnDisk(entry.name)).map(entry => {
     const data = Buffer.from(sevenZip.FS.readFile(`/paquete/out/${entry.name}`));
     // Lo que salió tiene que medir lo que el paquete declaró: si no, el índice mintió y no se lee.
     if (data.length !== entry.size) throw new TenderDocumentGapError('archive_unreadable', 'El paquete 7z no coincide con su índice.');
