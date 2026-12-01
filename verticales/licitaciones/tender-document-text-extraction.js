@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 import mammoth from 'mammoth';
@@ -8,6 +9,9 @@ import { DOMParser } from '@xmldom/xmldom';
 // Bumped whenever parsing behavior changes text/metadata shape for a given input,
 // so Phase 1.2 persistence can tell which extractions need reprocessing.
 export const TENDER_DOCUMENT_TEXT_EXTRACTOR_VERSION = 'tender-document-text-extraction@3';
+// Leer .7z (1-dic-2026) NO subió esta versión: de su número salen las del OCR, las imágenes y Office viejo, y subirla
+// haría repetir el OCR de todo lo ya leído. Los .7z ya cargados («tipo no soportado») los relee la segunda lectura del
+// servidor de tareas (tender-document-legacy-office.js), que nunca los intentó.
 
 // Archive resource-safety policy: bounds what an OOXML/ZIP package is allowed to
 // declare it will expand to, checked from AdmZip central-directory metadata
@@ -445,6 +449,7 @@ function detectKind(filename, mime) {
   if (lower.endsWith('.docx') || type.includes('wordprocessingml')) return 'docx';
   if (lower.endsWith('.txt') || type.startsWith('text/')) return 'txt';
   if (lower.endsWith('.xlsx') || type.includes('spreadsheetml')) return 'xlsx';
+  if (lower.endsWith('.7z') || type.includes('x-7z')) return '7z';
   if (lower.endsWith('.zip') || type.includes('zip')) return 'zip';
   return 'unsupported';
 }
@@ -653,6 +658,13 @@ async function extractZipArchive(buffer) {
   // midiendo sobre TODAS las entradas, y un documento de verdad que no se pueda leer sigue dejando el paquete incompleto.
   const fileEntries = allEntries.filter(entry => !entry.isDirectory);
   enforceArchiveSafety(zip, fileEntries);
+  return aggregateArchiveEntries(fileEntries, 'zip-archive');
+}
+
+// Shared by the ZIP and 7z readers once every safety bound has held: system
+// entries are skipped and counted, the rest are read one by one in ascending
+// name order, and ANY unreadable entry turns the package into a typed gap.
+async function aggregateArchiveEntries(fileEntries, parser) {
   const systemEntries = fileEntries.filter(entry => isArchiveSystemEntry(entry.entryName));
   const entries = fileEntries
     .filter(entry => !isArchiveSystemEntry(entry.entryName))
@@ -673,9 +685,106 @@ async function extractZipArchive(buffer) {
     .map(record => ({ entry_name: record.entry_name, gap_reason: record.gap_reason }));
   const metadata = { entry_count: records.length, entries: records, internal_gaps: internalGaps, skipped_system_entries: systemEntries.length };
   if (internalGaps.length) {
-    return gapResult({ parser: 'zip-archive', gapReason: 'archive_incomplete_extraction', metadata });
+    return gapResult({ parser, gapReason: 'archive_incomplete_extraction', metadata });
   }
-  return finalizeSuccess({ text: parts.join('\n\n'), parser: 'zip-archive', metadata });
+  return finalizeSuccess({ text: parts.join('\n\n'), parser, metadata });
+}
+
+// --- 7z packages --------------------------------------------------------------
+// Popayán LP 01 de 2026 (1-dic): la Entidad publicó el pliego definitivo, la respuesta a las observaciones y la minuta
+// SOLO dentro de «004Definitivos.7z». El CRM no abría .7z, el documento quedó como «tipo no soportado» y nadie supo que
+// había pliego definitivo hasta el día del plazo. Se lee con 7-Zip compilado a WebAssembly (paquete 7z-wasm), sin
+// binario del sistema, así que funciona igual en Cloud Run y en el servidor de tareas.
+//
+// Mismas reglas que el ZIP, sobre lo que el paquete DECLARA y antes de descomprimir nada: número de entradas, rutas y
+// tamaño. En un 7z «sólido» los archivos comparten un bloque comprimido y no hay tamaño comprimido por entrada, así que
+// la proporción de compresión se mide sobre el paquete entero (lo declarado frente al tamaño físico). Con clave → gap.
+// Se descomprime en el sistema de archivos en memoria del propio WebAssembly: nada toca el disco.
+
+const requireFromHere = createRequire(import.meta.url);
+let sevenZipFactory = null;
+async function newSevenZip(lines) {
+  sevenZipFactory ||= requireFromHere('7z-wasm');
+  return sevenZipFactory({ print: line => lines.push(String(line)), printErr: () => {} });
+}
+
+/** `7z l -slt` → cabecera del paquete y una ficha por entrada. Pura. */
+export function parseSevenZipTechnicalListing(lines) {
+  const blocks = [];
+  let current = null;
+  let inEntries = false;
+  const archive = {};
+  for (const raw of lines) {
+    const line = String(raw);
+    if (/^-{10}\s*$/.test(line)) { inEntries = true; continue; }
+    const match = /^([A-Za-z][A-Za-z ]*?) = (.*)$/.exec(line);
+    if (!inEntries) {
+      if (match) archive[match[1]] = match[2];
+      continue;
+    }
+    if (!line.trim()) { if (current) { blocks.push(current); current = null; } continue; }
+    if (match) {
+      if (match[1] === 'Path' && current) { blocks.push(current); current = null; }
+      current ||= {};
+      current[match[1]] = match[2];
+    }
+  }
+  if (current) blocks.push(current);
+  const entries = blocks.filter(block => Object.hasOwn(block, 'Path')).map(block => ({
+    name: block.Path,
+    size: declaredByteCount(block.Size),
+    isDirectory: block.Folder === '+' || /^D/.test(String(block.Attributes || '')),
+    encrypted: block.Encrypted === '+',
+  }));
+  return { physicalSize: declaredByteCount(archive['Physical Size']), entries };
+}
+
+/** Límites del paquete 7z sobre lo declarado. Devuelve el código del «gap» o null. Pura. */
+export function evaluateSevenZipListing(listing, policy = TENDER_DOCUMENT_ARCHIVE_SAFETY_POLICY) {
+  const files = listing.entries.filter(entry => !entry.isDirectory);
+  const countGap = evaluateArchiveEntryCount(listing.entries.length, policy);
+  if (countGap) return countGap;
+  if (listing.entries.some(entry => isUnsafeArchiveEntryName(entry.name))) return 'unsafe_entry_path';
+  if (files.some(entry => entry.encrypted)) return 'archive_encrypted';
+  let total = 0;
+  for (const entry of files) {
+    if (entry.size > policy.maxEntryExpandedBytes) return 'expanded_size_exceeded';
+    total += entry.size;
+    if (total > policy.maxTotalExpandedBytes) return 'expanded_size_exceeded';
+  }
+  if (total / Math.max(1, listing.physicalSize) > policy.maxCompressionRatio) return 'compression_ratio_exceeded';
+  return null;
+}
+
+/**
+ * Las entradas de un 7z, ya revisadas y descomprimidas, con la misma forma que las de AdmZip (entryName, header.size,
+ * getData) para que el resto del extractor las trate igual. Lanza un «gap» tipado si el paquete no pasa los límites.
+ */
+export async function readSevenZipEntries(buffer, policy = TENDER_DOCUMENT_ARCHIVE_SAFETY_POLICY) {
+  const lines = [];
+  const sevenZip = await newSevenZip(lines);
+  sevenZip.FS.mkdir('/paquete');
+  sevenZip.FS.writeFile('/paquete/in.7z', buffer);
+  // `-p` sin clave: un paquete cifrado falla en vez de pedirla por consola.
+  if (sevenZip.callMain(['l', '-slt', '-p', '/paquete/in.7z']) !== 0) {
+    throw new TenderDocumentGapError('archive_unreadable', 'El paquete 7z no se pudo abrir.');
+  }
+  const listing = parseSevenZipTechnicalListing(lines);
+  const gap = evaluateSevenZipListing(listing, policy);
+  if (gap) throw new TenderDocumentGapError(gap, 'El paquete 7z excede los límites seguros o no se puede leer.');
+  if (sevenZip.callMain(['x', '-y', '-p', '-o/paquete/out', '/paquete/in.7z']) !== 0) {
+    throw new TenderDocumentGapError('archive_unreadable', 'El paquete 7z no se pudo descomprimir.');
+  }
+  return listing.entries.filter(entry => !entry.isDirectory).map(entry => {
+    const data = Buffer.from(sevenZip.FS.readFile(`/paquete/out/${entry.name}`));
+    // Lo que salió tiene que medir lo que el paquete declaró: si no, el índice mintió y no se lee.
+    if (data.length !== entry.size) throw new TenderDocumentGapError('archive_unreadable', 'El paquete 7z no coincide con su índice.');
+    return { entryName: entry.name, isDirectory: false, header: { size: entry.size }, getData: () => data };
+  });
+}
+
+async function extractSevenZipArchive(buffer) {
+  return aggregateArchiveEntries(await readSevenZipEntries(buffer), '7z-archive');
 }
 
 /**
@@ -690,6 +799,7 @@ export async function extractTenderDocumentText(buffer, filename, mime = '') {
   const kind = detectKind(filename, mime);
   try {
     if (kind === 'zip') return await extractZipArchive(buffer);
+    if (kind === '7z') return await extractSevenZipArchive(buffer);
     const parsed = await parseBufferByKind(kind, buffer);
     if (parsed) return finalizeSuccess(parsed);
     return gapResult({ parser: 'unsupported', gapReason: 'unsupported_type' });
