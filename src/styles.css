@@ -1234,6 +1234,7 @@ td.numeric-value{white-space:nowrap}
 .mi-dia-day h4+.mi-dia-row,.mi-dia-fold summary+.mi-dia-row{border-top:0}
 .mi-dia-row.is-done .mi-dia-text{color:#64748b;text-decoration:line-through;text-decoration-color:#94a3b8}
 .mi-dia-hora{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mi-dia .mi-dia-sin-carta{color:#b91c1c}
 .mi-dia-who{font-size:13px;color:#5b6678}
 .mi-dia-tag{display:inline-block;font-size:11px;font-weight:800;padding:1px 8px;border-radius:999px;margin-right:6px;color:#fff;vertical-align:1px}
 .mi-dia-tag.is-observar{background:var(--mi-obs)}.mi-dia-tag.is-presentar{background:var(--mi-pre)}

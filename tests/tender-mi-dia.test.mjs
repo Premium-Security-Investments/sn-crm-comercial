@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { buildTenderMiDia, miDiaClave, nombreCorto } from '../verticales/licitaciones/tender-mi-dia.js';
+import { buildTenderMiDia, etapaDeCarta, miDiaClave, nombreCorto } from '../verticales/licitaciones/tender-mi-dia.js';
 
 // Mi día de licitaciones (Juan, 2026-11-15, maqueta aprobada): alertas en dos niveles. Lo que hace la persona va al día a
 // día con «Hecho»; lo que publica la entidad, aparte; lo crítico del expediente sin fecha, a «Mis pendientes» (y se
@@ -155,4 +155,49 @@ test('la manifestación para limitar a Mipymes no es tarea: queda como fecha de 
   assert.deepEqual(acciones.map(item => `${item.opportunity_id} ${item.texto}`), ['pop Radicar observaciones al proyecto', 'metro Manifestar interés']);
   assert.deepEqual(view.entidad.map(item => item.texto), ['Plazo para manifestación de interés de limitar la convocatoria a Mypes y/o MiPymes']);
   assert.deepEqual(view.frase.manifestaciones.map(item => item.opportunity_id), ['metro'], 'la de participar (Metro) sigue');
+});
+
+test('sin carta de esa etapa a 2 días del plazo, Mi día lo dice (Popayán, 1-dic)', () => {
+  const plazo = { kind: 'OBSERVATIONS', value: '2026-12-01T16:00:00-05:00', certainty: 'CONFIRMED', label: 'Presentación de Observaciones a los Pliegos de Condiciones definitivos' };
+  const popayan = { opportunity_id: 'pop', entity: 'Rama Judicial  Dirección Seccional de Administración Judicial de Popayán', ref: 'LP 01 DE 2026',
+    deadlines: [plazo], cartas: ['OBSERVACIONES_PROYECTO_PLIEGO_LP-01-2026_POPAYAN_SEGURIDAD_NACIONAL.pdf'] };
+  const hoy = buildTenderMiDia({ processes: [popayan], today: '2026-12-01' });
+  const item = hoy.dias[0].items[0];
+  assert.equal(item.carta, false, 'la carta del proyecto no es la del definitivo');
+  assert.equal(item.sin_carta, true);
+  assert.deepEqual(hoy.frase.sin_carta.map(row => [row.opportunity_id, row.dias]), [['pop', 0]]);
+  const antes = buildTenderMiDia({ processes: [popayan], today: '2026-11-28' });
+  assert.equal(antes.dias.flatMap(day => day.items)[0].sin_carta, undefined, 'a 3 días todavía no avisa');
+  assert.equal(antes.dias.flatMap(day => day.items)[0].carta, false);
+  const conCarta = buildTenderMiDia({ processes: [{ ...popayan, cartas: [...popayan.cartas, 'OBSERVACIONES_PLIEGO_DEFINITIVO_LP-01-2026_POPAYAN_SEGURIDAD_NACIONAL.pdf'] }], today: '2026-12-01' });
+  assert.equal(conCarta.dias[0].items[0].carta, true);
+  assert.equal(conCarta.dias[0].items[0].sin_carta, undefined);
+  assert.deepEqual(conCarta.frase.sin_carta, []);
+  const hecho = buildTenderMiDia({ processes: [popayan], today: '2026-12-01', hechos: [{ item_key: miDiaClave('pop', plazo.kind, plazo.value), done_at: '2026-12-01T20:00:00Z' }] });
+  assert.equal(hecho.dias[0].items[0].sin_carta, undefined, 'ya radicada: no se avisa');
+  const sinLista = buildTenderMiDia({ processes: [{ ...popayan, cartas: undefined }], today: '2026-12-01' });
+  assert.equal('carta' in sinLista.dias[0].items[0], false, 'sin la lista de cartas no se afirma nada');
+  assert.deepEqual(sinLista.frase.sin_carta, []);
+});
+
+test('la etapa de la carta se lee de su nombre, y el cierre no pide carta', () => {
+  assert.equal(etapaDeCarta('OBSERVACIONES_PROYECTO_PLIEGO_LP002-2026_MEDELLIN_SEGURIDAD_NACIONAL.pdf'), 'PROJECT_OBSERVATIONS');
+  assert.equal(etapaDeCarta('OBSERVACIONES_PLIEGO_DEFINITIVO_DSAJBO-LP-01-2026_SEGURIDAD_NACIONAL.pdf'), 'OBSERVATIONS');
+  assert.equal(etapaDeCarta('OBSERVACIONES_INFORME_EVALUACION_LP-01-2026.pdf'), 'EVALUATION_OBSERVATIONS');
+  assert.equal(etapaDeCarta('OBSERVACIONES_LP-01-2026.pdf'), null);
+  const cierre = buildTenderMiDia({ processes: [{ ...deaj, cartas: [] }], today: '2026-11-23' });
+  const fila = cierre.dias.flatMap(day => day.items).find(item => item.texto === 'Presentar la oferta (cierre)');
+  assert.equal('carta' in fila, false);
+});
+
+test('el servidor le pasa a Mi día nuestras cartas vigentes, en los dos backends', () => {
+  for (const path of ['../server/index.js', '../api/[...path].js']) {
+    const source = read(path);
+    const inicio = source.indexOf('async function readTenderMiDia(');
+    const cuerpo = source.slice(inicio, source.indexOf("app.get('/api/tender-mi-dia'", inicio));
+    assert.match(cuerpo, /\.eq\('origin', 'propio'\)\.eq\('current', true\)/);
+    assert.match(cuerpo, /filter\(isAgt002OurObservationLetter\)/);
+    assert.match(cuerpo, /cartas: cartasPorProceso\.get\(row\.id\)/);
+  }
+  assert.match(read('../src/tenders/components/TenderMiDia.tsx'), /item\.sin_carta/);
 });

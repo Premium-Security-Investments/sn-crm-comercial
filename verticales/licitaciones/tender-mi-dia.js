@@ -52,6 +52,25 @@ const LIMITAR_A_MIPYMES = /limitar|mi?pymes?|mypes?/i;
 const SOLO_CON_ALIADO = /^\s*solo (?:en|con) (?:uni[oó]n temporal|consorcio|aliad)/i;
 const RESUELTO = new Set(['resuelto', 'no_por_ahora']);
 
+// Carta de observaciones (Juan, 1-dic-2026). Popayán LP 01: Mi día mostraba «Radicar observaciones al definitivo · hoy»,
+// pero nadie había escrito la carta y se supo a las 3 p. m. con el plazo a las 4. Desde 2 días antes, si en el
+// expediente no hay carta nuestra de esa etapa (las de `01_Observaciones` de SharePoint entran solas como documentos
+// propios), el plazo dice «sin carta» y la frase de arriba de Mi día lo nombra. La etapa de cada carta se lee de su nombre
+// (OBSERVACIONES_PROYECTO_PLIEGO_…, OBSERVACIONES_PLIEGO_DEFINITIVO_…, …_INFORME_…).
+export const MI_DIA_SIN_CARTA_DIAS = 2;
+const ETAPA_DE_CARTA = [
+  [/informe|evaluaci[oó]n/i, 'EVALUATION_OBSERVATIONS'],
+  [/proyecto|prepliego|pre-pliego/i, 'PROJECT_OBSERVATIONS'],
+  [/definitiv/i, 'OBSERVATIONS'],
+];
+/** La etapa de una carta de observaciones nuestra, por su nombre; null si el nombre no la dice. Pura. */
+export function etapaDeCarta(nombre) {
+  const name = String(nombre || '');
+  for (const [pattern, kind] of ETAPA_DE_CARTA) if (pattern.test(name)) return kind;
+  return null;
+}
+const ETAPAS_CON_CARTA = new Set(ETAPA_DE_CARTA.map(([, kind]) => kind));
+
 function accionDe(deadline) {
   if (ACCION_POR_TIPO[deadline?.kind]) return ACCION_POR_TIPO[deadline.kind];
   const label = String(deadline?.label || '');
@@ -73,7 +92,8 @@ function ordenar(a, b) {
 
 /**
  * processes: [{ opportunity_id, entity, ref, responsable, offer_status, deadlines: [{ kind, value, label }],
- *   recomendacion, close_date, cronograma_faltante, criticos: [{ titulo, consecuencia, target_date, responsable }] }]
+ *   recomendacion, close_date, cronograma_faltante, criticos: [{ titulo, consecuencia, target_date, responsable }],
+ *   cartas: [nombres de nuestras cartas de observaciones vigentes] (sin el campo, no se dice nada de la carta) }]
  * requisitos: los focos de la pestaña Requisitos (buildRequirementFocus). hechos: [{ item_key, done_at, done_by_name }].
  */
 export function buildTenderMiDia({ processes = [], requisitos = [], hechos = [], today } = {}) {
@@ -121,10 +141,17 @@ export function buildTenderMiDia({ processes = [], requisitos = [], hechos = [],
       const hora = deadline.horaPorConfirmar ? { hora_por_confirmar: true } : {};
       if (accion) {
         const hecho = hechoPorClave.get(key) || null;
+        const dias = daysBetween(today, day);
+        // Sin la lista de cartas (el servidor no la pudo leer) no se afirma nada.
+        const carta = ETAPAS_CON_CARTA.has(deadline.kind) && Array.isArray(process.cartas)
+          ? process.cartas.some(nombre => etapaDeCarta(nombre) === deadline.kind) : null;
+        const sinCarta = carta === false && !hecho && dias <= MI_DIA_SIN_CARTA_DIAS;
         acciones.push({ ...base, key, actividad: accion.actividad, texto: accion.texto, value: deadline.value, day, tiene_hora,
-          dias: daysBetween(today, day), responsable: process.responsable || null, ...hora,
+          dias, responsable: process.responsable || null, ...hora,
           ...(deadline.kind === 'SUBMISSION' ? { criticos: criticos.length, criticos_titulos: criticos.slice(0, 5) } : {}),
+          ...(carta === null ? {} : { carta }), ...(sinCarta ? { sin_carta: true } : {}),
           hecho: hecho ? { at: hecho.done_at || null, por: hecho.done_by_name || null } : null });
+
       } else if (day <= finSemana) {
         entidad.push({ ...base, key, texto: String(deadline.label || deadline.kind || 'Fecha del cronograma').trim(), value: deadline.value, day, tiene_hora, ...hora });
       }
@@ -191,6 +218,7 @@ export function buildTenderMiDia({ processes = [], requisitos = [], hechos = [],
       observaciones: abiertas(observarSemana).length,
       manifestaciones: manifestaciones.map(item => ({ proceso: item.proceso, opportunity_id: item.opportunity_id })),
       cierres: abiertas(semana.filter(item => item.texto === 'Presentar la oferta (cierre)')).length,
+      sin_carta: semana.filter(item => item.sin_carta).map(item => ({ proceso: item.proceso, opportunity_id: item.opportunity_id, texto: item.texto, day: item.day, dias: item.dias })),
       primero: primero ? { proceso: primero.proceso, texto: primero.texto, value: primero.value, day: primero.day, tiene_hora: primero.tiene_hora, opportunity_id: primero.opportunity_id, ...(primero.hora_por_confirmar ? { hora_por_confirmar: true } : {}) } : null,
     },
     actividades: {
