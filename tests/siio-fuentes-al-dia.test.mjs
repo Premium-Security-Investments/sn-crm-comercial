@@ -91,3 +91,16 @@ test('el día en que un mes sin bloqueo entra como cerrado: fin de mes + 30 día
   assert.equal(diaEnQueCierra('2026-11'), '2026-12-30');
   assert.equal(diaEnQueCierra('2027-01'), '2027-03-02');
 });
+
+test('créditos sin permiso de lectura en Avancys: se dice y responde el administrador de Avancys (2026-12-01)', () => {
+  const error = "odoo.exceptions.AccessError: You are not allowed to access 'Obligacion Financiera' (account.loan) records.";
+  const filas = fuentesAlDia({ hoy, torre: { ...torre, creditos: { error } }, excelHasta: '2026-08', forecast: null, historico: null });
+  const fila = filas.find(f => f.clave === 'creditos-lectura');
+  assert.equal(fila.responsable, 'Administrador de Avancys');
+  assert.equal(fila.prioridad, 'alta');
+  assert.match(fila.detalle, /perdió ese permiso/);
+  assert.doesNotMatch(fila.detalle, /AccessError/);
+  const otro = fuentesAlDia({ hoy, torre: { ...torre, creditos: { error: 'timeout' } }, excelHasta: '2026-08', forecast: null, historico: null }).find(f => f.clave === 'creditos-lectura');
+  assert.equal(otro.responsable, 'Innovación');
+  assert.equal(fuentesAlDia({ hoy, torre, excelHasta: '2026-08', forecast: null, historico: null }).some(f => f.clave === 'creditos-lectura'), false);
+});

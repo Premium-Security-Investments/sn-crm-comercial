@@ -37,7 +37,7 @@ export type EntradaFuentes = {
     pyg?: { mes: string; estado: 'cerrado' | 'parcial'; motivo: string | null; totales: { impuestos: number } }[];
     programaciones_avancys?: number | null;
     cartera?: { consignaciones_sin_identificar?: { saldo: number; partidas: number } } | null;
-    creditos?: { sin_registrar?: DeudaSinRegistrar[] } | null;
+    creditos?: { sin_registrar?: DeudaSinRegistrar[]; error?: string } | null;
   } | null;
   // Créditos que Tesorería dejó a mano en Parámetros (punto 3).
   creditosManuales?: { banco?: unknown }[];
@@ -46,6 +46,10 @@ export type EntradaFuentes = {
   forecast: { abiertas: number; sin_gestion: number; dias: number } | null;
   historico: { falta: string | null; hasta?: string } | null;
 };
+
+// Avancys negó la lectura (2026-12-01: el usuario de integración perdió el permiso de `account.loan`). Se dice así y no
+// con el mensaje de Odoo en inglés.
+export const sinPermisoEnAvancys = (error: string | null | undefined) => /AccessError|not allowed to access/i.test(String(error || ''));
 
 // Lo mismo que usa Avancys para dar un mes por cerrado sin bloqueo (avancys-torre.js).
 export const DIAS_PARA_CERRAR = 30;
@@ -131,6 +135,19 @@ export function fuentesAlDia({ hoy, torre, excelHasta, forecast, historico, cred
       detalle: `${consignaciones.partidas.toLocaleString('es-CO')} pagos recibidos sin aplicar a ningún cliente`,
       responsable: 'Tesorería y Cartera',
       efecto: 'La cartera de cada cliente puede estar inflada en esa plata',
+    });
+  }
+
+  // Sin la lectura de créditos no se puede afirmar nada de la deuda: se dice, en vez de callar la fila de abajo.
+  if (torre?.creditos?.error) {
+    const permiso = sinPermisoEnAvancys(torre.creditos.error);
+    filas.push({
+      clave: 'creditos-lectura', prioridad: 'alta', dias: null,
+      ficha: { valor: permiso ? 'sin permiso' : 'error', unidad: 'de lectura' },
+      que: 'Créditos (obligaciones financieras) en Avancys',
+      detalle: permiso ? 'Avancys no deja que la Torre lea las obligaciones financieras: el usuario de integración perdió ese permiso' : `Avancys respondió con un error: ${torre.creditos.error}`,
+      responsable: permiso ? 'Administrador de Avancys' : 'Innovación',
+      efecto: 'La deuda financiera, sus cuotas y lo que falta registrar no se ven en la Torre',
     });
   }
 
