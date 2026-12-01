@@ -149,3 +149,9 @@ test('un intento fallido de una revisión vieja se repite una vez; el de la revi
   assert.equal(SEGUNDA_LECTURA_REVISION, 2);
   assert.deepEqual(selectLegacyOfficeCandidates(versions, [carga, bueno]), [], 'lo que salió bien no se repite');
 });
+
+test('la carga de documentos del proceso deja escoger .7z (Popayán publicó el definitivo así)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/tenders/components/TenderDocumentSection.tsx', import.meta.url), 'utf8');
+  assert.match(source, /accept="[^"]*\.7z[^"]*"/);
+});
