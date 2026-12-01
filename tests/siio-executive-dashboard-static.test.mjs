@@ -9,13 +9,11 @@ const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8
 assert.match(executive, /deriveSiioExecutiveSnapshot/, 'Dashboard must derive a period-aware executive snapshot');
 assert.match(executive, /¿Las fuentes están al día\?|SiioFuentesAlDia/, 'Fuentes opens with who is late on which source (Fase 4, PR 6)');
 assert.match(executive, /Periodo financiero/, 'Dashboard must label the financial period');
-assert.match(executive, /Nómina agregada/, 'Dashboard must show aggregate payroll only');
+assert.match(executive, /<SiioNominaPorArea mes=\{torre\.torre\?\.mes_cerrado \|\| null\} \/>/, 'Payroll by area comes live from Avancys for the last closed month (2026-12-01), not from the June Excel');
 assert.match(executive, /Alertas automáticas/, 'Dashboard must show derived management alerts, labelled as fixed rules');
 assert.match(executive, /navigateSiioView\('seguimiento'/, 'Actionable executive controls must drill into tracking');
 assert.equal((executive.match(/financialRows\.map/g) || []).length, 0, 'The Excel year-to-date grid left the Torre: Resultados shows it live (Fase 1 pruning)');
 assert.match(executive, /useFollowups\(\)/, 'The Torre reads the follow-up register (Seguimiento gerencial) instead of the legacy tracking counters');
-assert.match(executive, /alertas de nómina agregadas: <strong>\{payrollTotals\.alerts\}<\/strong>/, 'Payroll alerts are a plain, non-clickable aggregate figure');
-assert.equal((executive.match(/payrollTotals\.alerts/g) || []).length, 1, 'The aggregate payroll alert metric must not be duplicated');
 assert.match(dashboard, /SiioExecutiveView/, 'SIIO dashboard must compose the extracted executive view');
 assert.match(dashboard, /SiioFollowupsView/, 'SIIO dashboard must compose the follow-up view');
 assert.doesNotMatch(executive, /payroll.*cedula|nomina.*cedula/i, 'Dashboard must never render payroll IDs');
@@ -27,10 +25,13 @@ assert.match(styles, /\.siio-executive-grid/, 'Executive dashboard layout styles
 assert.match(styles, /\.siio-source-freshness/, 'Source freshness styles must exist');
 assert.match(styles, /\.siio-insight-list/, 'F5 management insight styles must exist');
 
-// Nómina agregada: una sola representación (poda de la Fase 1), la tabla del kit que se apila en el celular.
-assert.equal((executive.match(/payrollRows\.map/g) || []).length, 1, 'Payroll renders its rows once: no duplicated desktop table and mobile cards');
-assert.match(executive, /<table className="siio-tabla apilable">[\s\S]*?payrollRows\.map/, 'The payroll table stacks on narrow screens instead of a duplicated card list');
-assert.match(executive, /<tfoot><tr><th>Total<\/th>[\s\S]*?payrollTotals\.people[\s\S]*?payrollTotals\.accrued[\s\S]*?payrollTotals\.deductions[\s\S]*?payrollTotals\.net/, 'The payroll total keeps people, accrued, deductions and net');
+// Nómina por área (Avancys, 2026-12-01): una sola tabla del kit que se apila en el celular, solo agregados por área.
+const nomina = readFileSync(new URL('../src/siio/SiioNominaPorArea.tsx', import.meta.url), 'utf8');
+assert.equal((nomina.match(/datos\.areas\.map/g) || []).length, 1, 'Payroll renders its rows once: no duplicated desktop table and mobile cards');
+assert.match(nomina, /<table className="siio-tabla apilable">[\s\S]*?datos\.areas\.map/, 'The payroll table stacks on narrow screens');
+assert.match(nomina, /conGuardado<NominaPorArea>\(`\/api\/siio\/avancys\/nomina-por-area\?mes=/, 'First the saved calculation, then the live one');
+assert.doesNotMatch(nomina, /cedula|cédula|salario/i, 'Payroll by area never renders IDs or individual salaries');
+assert.doesNotMatch(executive, /payrollRows|payrollTotals/, 'The June Excel payroll table left the Torre');
 
 assert.match(executive, /openFollowups\.filter\(item => isOverdue\(item, today\)\)/, 'Overdue counts come only from open follow-ups');
 

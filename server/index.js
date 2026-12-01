@@ -107,6 +107,7 @@ import { createAgt003CopilotRuntime, getAgt003CopilotRuntimeConfig, isAgt003Copi
 import { resolverParaLector } from '../catalogo-fuentes.js';
 import { crearLectorAvancys } from '../avancys-odoo-lectura.js';
 import { medirAccesoAvancys, medirPygPorCliente, medirRentabilidadAproximada } from '../avancys-acceso.js';
+import { claveDeNomina, medirNominaPorArea } from '../avancys-nomina-area.js';
 import { torreAvancys } from '../avancys-torre.js';
 import { veTodaLaCarteraComercial } from '../access-control.js';
 
@@ -5096,6 +5097,24 @@ app.get('/api/siio/avancys/rentabilidad-aproximada', async (req, res) => {
     }
     const datos = await medirRentabilidadAproximada({ mes });
     await guardarTorre(requireDb(), claveDeRentabilidad(datos?.mes || mes), datos);
+    res.json(datos);
+  } catch (error) { sendError(res, error, error?.status || 500); }
+});
+
+// Nómina por área de un mes, en vivo desde Avancys (Juan, 2026-12-01). Primero lo guardado, como la rentabilidad.
+app.get('/api/siio/avancys/nomina-por-area', async (req, res) => {
+  try {
+    const { profile: currentProfile } = await getAuthContext(req);
+    requireModuleAction(currentProfile, 'siio');
+    res.set('Cache-Control', 'private, no-store');
+    const mes = String(req.query.mes || '').trim();
+    if (!claveDeNomina(mes)) return res.status(400).json({ error: 'Debe indicar el mes en formato AAAA-MM.' });
+    if (req.query.guardada === '1') {
+      const guardado = await leerGuardado(requireDb(), claveDeNomina(mes));
+      if (guardado) return res.json(guardado);
+    }
+    const datos = await medirNominaPorArea({ mes });
+    await guardarTorre(requireDb(), claveDeNomina(mes), datos);
     res.json(datos);
   } catch (error) { sendError(res, error, error?.status || 500); }
 });
