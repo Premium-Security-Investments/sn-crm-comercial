@@ -20,7 +20,21 @@ import { TENDER_DOCUMENT_TEXT_EXTRACTOR_VERSION, archiveEntryDisplayName, extrac
 
 const run = promisify(execFile);
 const generation = Number(/@(\d+)$/.exec(TENDER_DOCUMENT_TEXT_EXTRACTOR_VERSION)?.[1] || 0);
-export const TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION = `tender-document-legacy-office@${generation + 1}`;
+// Revisión del código de esta segunda lectura. Un intento que quedó en «gap» con una revisión anterior se repite UNA vez
+// con la nueva (el 1-dic, «002Borradores.7z» de Popayán falló por una carpeta marcada «RDAP»; corregido en la revisión 2).
+// Lo que ya salió bien no se repite. Sube cuando un arreglo cambia lo que esta lectura puede abrir.
+// La tabla admite una sola lectura por documento y etiqueta (UNIQUE document_version_id, extractor_version), así que la
+// revisión va en la etiqueta: «-r2». La generación (`@N`) no cambia, para no alterar la prioridad frente al OCR; dentro
+// de la misma generación gana la lectura buena y, entre iguales, la más reciente.
+export const SEGUNDA_LECTURA_REVISION = 2;
+const LEGACY_OFFICE_LABEL = 'tender-document-legacy-office';
+export const TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION = `${LEGACY_OFFICE_LABEL}${SEGUNDA_LECTURA_REVISION > 1 ? `-r${SEGUNDA_LECTURA_REVISION}` : ''}@${generation + 1}`;
+const OWN_VERSION = new RegExp(`^${LEGACY_OFFICE_LABEL}(?:-r(\\d+))?@${generation + 1}$`);
+/** La revisión con la que se escribió una lectura propia: por la etiqueta («-r2»), si no por la constancia, si no 1. */
+function ownRevision(row) {
+  const fromLabel = OWN_VERSION.exec(String(row?.extractor_version || ''))?.[1];
+  return Number(fromLabel || row?.metadata?.revision || 1);
+}
 
 const TARGET = Object.freeze({ doc: 'docx', rtf: 'docx', odt: 'docx', xls: 'xlsx', ods: 'xlsx' });
 const extensionOf = name => /\.([a-z0-9]+)$/i.exec(String(name || ''))?.[1]?.toLowerCase() || '';
@@ -60,17 +74,12 @@ export function legacyOfficeRepairable(version, extraction) {
 }
 
 /** Versiones vigentes cuya lectura canónica es un «gap» que la conversión arregla y que esta lectura no ha intentado. Pura. */
-// Revisión del código de esta segunda lectura. Un intento que quedó en «gap» con una revisión anterior se repite UNA vez
-// con la nueva (el 1-dic, «002Borradores.7z» de Popayán falló por una carpeta marcada «RDAP»; corregido en la revisión 2).
-// Lo que ya salió bien no se repite. Sube cuando un arreglo cambia lo que esta lectura puede abrir.
-export const SEGUNDA_LECTURA_REVISION = 2;
-
 export function selectLegacyOfficeCandidates(versions, extractionRows, { limit = 2 } = {}) {
-  const isOwn = row => row.extractor_version === TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION;
+  const isOwn = row => OWN_VERSION.test(String(row.extractor_version || ''));
   // Si se puede arreglar se juzga por la primera lectura (la de la carga), no por un intento propio fallido.
   const canonical = selectCanonicalExtractionsByDocumentVersion(extractionRows.filter(row => !isOwn(row)));
   const tried = new Set(extractionRows
-    .filter(row => isOwn(row) && (row.status === 'ok' || Number(row.metadata?.revision || 1) >= SEGUNDA_LECTURA_REVISION))
+    .filter(row => isOwn(row) && (row.status === 'ok' || ownRevision(row) >= SEGUNDA_LECTURA_REVISION))
     .map(row => row.document_version_id));
   return versions
     .filter(version => version.current && version.storage_path && !tried.has(version.id))
