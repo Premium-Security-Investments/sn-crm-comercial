@@ -40,6 +40,7 @@ export function CotizadorModelos() {
   const [opcion, setOpcion] = useState('A');
   const [vistaCliente, setVistaCliente] = useState(false);
   const [aviso, setAviso] = useState('');
+  const [nombreEscenario, setNombreEscenario] = useState('');
 
   const cargar = (cliente?: string) => {
     setError('');
@@ -49,6 +50,7 @@ export function CotizadorModelos() {
         const base = d.escenarios.find(e => e.is_baseline) || d.escenarios[0];
         const zonas = Object.fromEntries([...new Set(d.tiendas.map(t => t.zona))].map(z => [z, { modo: 'fuera' as ModoZona, margen: 0, supervisoresHoy: 0 }]));
         setS(base ? { ...VACIO, ...base.params, zonas: { ...zonas, ...(base.params.zonas || {}) } } : { ...VACIO, zonas });
+        setNombreEscenario(base?.name || '');
       })
       .catch(e => setError(e instanceof Error ? e.message : 'No se pudo cargar el cotizador.'));
   };
@@ -87,11 +89,12 @@ export function CotizadorModelos() {
       const nuevo = await api<Escenario>('/api/siio/cotizador-modelos/escenarios', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cliente: datos.cliente, nombre, params: s }) });
       setDatos(d => (d ? { ...d, escenarios: [nuevo, ...d.escenarios] } : d));
       setAviso(`Escenario «${nuevo.name}» guardado.`);
+      setNombreEscenario(nuevo.name);
     } catch (e) { setAviso(e instanceof Error ? e.message : 'No se pudo guardar.'); }
   };
   const abrir = (id: string) => {
     const e = datos?.escenarios.find(x => x.id === id);
-    if (e) setS(prev => ({ ...VACIO, ...e.params, zonas: { ...prev.zonas, ...(e.params.zonas || {}) } }));
+    if (e) { setS(prev => ({ ...VACIO, ...e.params, zonas: { ...prev.zonas, ...(e.params.zonas || {}) } })); setNombreEscenario(e.name); }
   };
 
   if (error) return <div className="notice error">{error}</div>;
@@ -190,7 +193,32 @@ export function CotizadorModelos() {
           <table><thead><tr><th>Ciudad</th><th>Margen del guarda hoy</th><th>Supervisores hoy (estimado)</th></tr></thead>
             <tbody>{zonasOrdenadas.map(z => <tr key={z.zona}><td>{z.zona}</td><td><Numero valor={Math.round((s.zonas[z.zona]?.margen ?? 0) * 1000) / 10} paso={0.1} sufijo="%" onChange={n => zona(z.zona, { margen: n / 100 })} /></td><td><Numero valor={s.zonas[z.zona]?.supervisoresHoy ?? 0} paso={0.1} onChange={n => zona(z.zona, { supervisoresHoy: n })} /></td></tr>)}</tbody></table>
         </section>
+        <DescripcionEscenario nombre={nombreEscenario} corte={datos.corte} s={s} r={r} opcion={opcion} precioAnalitica={precioOpcion(opcion)} />
       </section>
     </div>
   </div>;
+}
+
+const lista = (xs: string[]) => (xs.length ? xs.join(', ') : 'ninguna');
+const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace('.', ','));
+
+/** «Qué compone este escenario»: se arma con los valores del escenario, así siempre coincide con los números. */
+function DescripcionEscenario({ nombre, corte, s, r, opcion, precioAnalitica }: { nombre: string; corte: string | null; s: SupuestosModelo; r: ReturnType<typeof calcularModelo>; opcion: string; precioAnalitica: number }) {
+  const porModo = (m: ModoZona) => r.zonas.filter(z => z.modo === m).map(z => `${z.zona} (${z.tiendas})`);
+  const central = { ...VACIO.central!, ...(s.central || {}) };
+  const p = s.proporciones;
+  return <section className="cm-hoja cm-interna cm-descripcion">
+    <h2>Qué compone este escenario <span className="cm-insignia">INTERNO</span><small>{nombre ? `«${nombre}»` : 'Escenario sin guardar'} · datos de tiendas al {corte}</small></h2>
+    {s.nota && <p className="cm-nota-escenario">{s.nota}</p>}
+    <dl>
+      <dt>Modelo completo</dt><dd>{lista(porModo('modelo'))}. Guarda solo en tiendas A; unidades de reacción y analítica en todas.</dd>
+      <dt>Conserva guarda, con analítica</dt><dd>{lista(porModo('guarda_analitica'))}.</dd>
+      <dt>Fuera (como hoy)</dt><dd>{lista(porModo('fuera'))}.</dd>
+      <dt>Precios al cliente</dt><dd>Unidad de reacción (una persona en moto, turno de 12 h): {num(s.precioUnidad)} M al mes. Analítica, opción {opcion}: {num(precioAnalitica)} M por tienda al mes{opcion === 'E' ? `, más el ${Math.round(s.opcionE.parteMerma * 100)} % de la merma evitada` : ''}.</dd>
+      <dt>Cobertura (tiendas por unidad, día / noche)</dt><dd>Nivel A (con guarda): {num(p.A.dia)} / {num(p.A.noche)} · Nivel B: {num(p.B.dia)} / {num(p.B.noche)} · Nivel C: {num(p.C.dia)} / {num(p.C.noche)}. Resultado: {r.total.unidades} unidades ({r.total.unidadesDia} de día, {r.total.unidadesNoche} de noche).</dd>
+      <dt>Costos nuestros</dt><dd>{num(s.personasPorTurno)} personas por turno de 12 h a {num(s.costoPersona)} M por persona; analítica a {num(s.costoAnalitica)} M por tienda; guarda nuevo en tienda A sin guarda: {num(s.valorGuardaNuevo)} M.</dd>
+      <dt>Central de monitoreo</dt><dd>{central.puestosHoy || central.puestosModelo ? `${num(central.puestosHoy)} puestos de 24 h hoy → ${num(central.puestosModelo)} con el modelo, ${num(central.personasPorPuesto)} personas por puesto, ${num(central.costoPersona)} M por operador (ahorro de ${Math.round(r.total.ahorroCentral)} M al mes).` : 'No incluida.'}</dd>
+      <dt>Merma</dt><dd>Escenario de reducción del {Math.round(s.reduccionMerma * 100)} % sobre la merma desconocida de las tiendas incluidas (no es compromiso).</dd>
+    </dl>
+  </section>;
 }
