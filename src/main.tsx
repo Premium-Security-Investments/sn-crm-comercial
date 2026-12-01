@@ -6,7 +6,7 @@ import './styles.css';
 import { formatDateOnly } from './dateOnly';
 import { bogotaToday, followUpDateToIso } from './followUpDate';
 import { canAccessRoute, canManageUsers as navCanManageUsers, canUseCommercialView, canViewTenders as navCanViewTenders, canWriteGoals, effectiveNavProfile, getVisibleNavGroups, isInitialAppHash, isManagementRole as navIsManagementRole, isReadOnlyProfile, preferredLandingRoute, type NavViewMode } from './navPermissions';
-import { api, apiDownload, exitTenderOpportunity, setApiAccessToken } from './apiClient';
+import { api, apiDownload, exitTenderOpportunity, setApiAccessToken, setApiTokenProvider } from './apiClient';
 import { isModulePermissionEligible } from '../module-access.js';
 import { agt002UnavailableMessage } from '../verticales/licitaciones/agt002-reanalysis-error-message.js';
 import { REGIONAL_OPTIONS, isValidRegionalOption } from './regional-options.js';
@@ -29,7 +29,7 @@ import { TenderVigiaChannel } from './tenders/workspace/TenderVigiaChannel';
 import { TenderOwnDocuments } from './tenders/workspace/TenderOwnDocuments';
 import { TenderMiDia, type TenderMiDiaResumen } from './tenders/components/TenderMiDia';
 import { classifyOpportunityStage } from './tenders/opportunityStage';
-import { alCambiarSesion, configSecurityOps, confirmarCodigo, empezarInscripcionCodigo, entrarConSecurityOps, enviarCorreoDeClave, FaltaCodigo, retomarSesion, salirDeSecurityOps, sesionGuardada, terminarInscripcionCodigo, type PendienteCodigo, type SesionSecurityOps } from './accesoSecurityOps';
+import { alCambiarSesion, configSecurityOps, confirmarCodigo, empezarInscripcionCodigo, entrarConSecurityOps, enviarCorreoDeClave, FaltaCodigo, retomarSesion, salirDeSecurityOps, sesionGuardada, terminarInscripcionCodigo, tokenVigente, type PendienteCodigo, type SesionSecurityOps } from './accesoSecurityOps';
 import QRCode from 'qrcode';
 import { VigiaDock } from './vigia/VigiaDock';
 import { TenderMyDayOfferReminder } from './tenders/components/TenderMyDayOfferReminder';
@@ -444,6 +444,9 @@ function nextActionStatus(o: Pick<Opportunity, 'stage_code' | 'next_action_at' |
   if (days <= 3) return { code: 'soon', label: 'Próxima', tone: 'amber', detail: `En ${days} día(s)` };
   return { code: 'scheduled', label: 'Agendada', tone: 'success', detail: fmtDate(o.next_action_at) };
 }
+
+// Cada petición al SIIO usa un token del directorio vigente (se renueva si venció mientras la pestaña dormía).
+setApiTokenProvider(forzar => tokenVigente(forzar));
 
 function App() {
   const [route, setRoute] = useState<Route>(parseRoute());
