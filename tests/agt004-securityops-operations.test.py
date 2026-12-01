@@ -213,7 +213,84 @@ class SemanaTest(unittest.TestCase):
         self.assertEqual(metric(self.rows, mes, 'total', 'TODAS', 'jornadas_tarde_7d'), 1)
 
     def test_las_metricas_nuevas_estan_en_la_migracion(self):
-        sql = open(os.path.join(os.path.dirname(__file__), '..', 'supabase', 'migrations', '227_securityops_diario_y_semana.sql'), encoding='utf-8').read()
+        sql = open(os.path.join(os.path.dirname(__file__), '..', 'supabase', 'migrations', '243_securityops_tecnicos_y_rondas.sql'), encoding='utf-8').read()
+        for r in self.rows:
+            self.assertIn(f"'{r['metric']}'", sql)
+
+
+class TecnicosYRondasTest(unittest.TestCase):
+    """Técnicos, cotizaciones, calidad de rondas y actas de trabajador (2026-12-01)."""
+
+    def setUp(self):
+        raw = raw_fixture()
+        raw['jornadas'] = [
+            {'fecha': '2026-10-10', 'tardanza': True},
+            {'fecha': '2026-10-11', 'tardanza': False},
+            {'fecha': '2026-10-13', 'tardanza': True},
+            {'fecha': '2026-10-14', 'tardanza': True},   # hoy: el día no ha terminado
+            {'fecha': '2026-10-01', 'tardanza': True},   # fuera de la semana
+        ]
+        raw['tareas'] = [
+            {'puestoId': 'p1', 'estado': 'pendiente', 'fechaLimite': '2026-10-10'},
+            {'puestoId': 'p1', 'estado': 'en_progreso', 'fechaLimite': '2026-10-20'},
+            {'puestoId': 'p2', 'estado': 'pendiente', 'fechaLimite': None},
+            {'puestoId': 'p1', 'estado': 'completada', 'fechaLimite': '2026-10-01'},
+        ]
+        raw['aprobaciones_cotizacion'] = [
+            {'sap': '1001', 'estado': 'pendiente', 'enviadaAt': '2026-10-09T12:00:00Z'},             # 5 días
+            {'sap': '1001', 'estado': 'pendiente', 'enviadaAt': '2026-10-13T12:00:00Z'},             # 1 día
+            {'sap': '2002', 'estado': 'aprobada', 'enviadaAt': '2026-10-01T12:00:00Z', 'enviadaClienteAt': '2026-10-02T12:00:00Z'},
+            {'sap': '2002', 'estado': 'aprobada', 'enviadaAt': '2026-10-10T12:00:00Z', 'enviadaClienteAt': '2026-10-12T12:00:00Z'},
+            {'sap': '2002', 'estado': 'aprobada', 'enviadaAt': '2026-10-01T12:00:00Z', 'enviadaClienteAt': '2026-10-02T12:00:00Z',
+             'respuestaCliente': 'aprobada', 'respuestaClienteAt': '2026-10-03T12:00:00Z'},
+            {'sap': '1001', 'estado': 'aprobada', 'enviadaAt': '2026-10-05T12:00:00Z'},             # aprobada, sin enviar al cliente
+            {'sap': '1001', 'estado': 'rechazada', 'enviadaAt': '2026-09-05T12:00:00Z'},
+            {'sap': '', 'puestoName': 'hitachi la estancia', 'estado': 'pendiente', 'enviadaAt': '2026-10-13T12:00:00Z'},  # sin SAP: por nombre
+        ]
+        raw['checkpoint_scans'] = [
+            {'puestoId': 'p1', 'at': '2026-10-05T10:00:00Z', 'alerta': False},
+            {'puestoId': 'p1', 'at': '2026-10-05T10:05:00Z', 'alerta': True, 'sinGps': True},
+            {'puestoId': 'p1', 'at': '2026-10-01T03:00:00Z', 'fueraDeRango': True},  # 30-sep en Bogotá
+        ]
+        raw['reportes_novedad_empleado'] = [
+            {'regional': 'BOGOTA', 'fecha': '2026-09-20', 'flujo': 'pendiente_coordinacion'},
+            {'regional': 'BOGOTA', 'fecha': '2026-10-10', 'flujo': 'pendiente_coordinacion'},
+            {'regional': 'BOGOTA', 'fecha': '2026-09-01', 'flujo': 'en_rrhh'},
+        ]
+        self.rows, _ = ops.aggregate(raw, NOW)
+
+    def test_puntualidad_de_tecnicos_en_la_semana(self):
+        self.assertEqual(metric(self.rows, '2026-10-01', 'total', 'TODAS', 'jornadas_tecnico_7d'), 3)
+        self.assertEqual(metric(self.rows, '2026-10-01', 'total', 'TODAS', 'jornadas_tecnico_tarde_7d'), 2)
+
+    def test_tareas_abiertas_y_vencidas_a_hoy(self):
+        self.assertEqual(metric(self.rows, '2026-10-01', 'total', 'TODAS', 'tareas_abiertas'), 3)
+        self.assertEqual(metric(self.rows, '2026-10-01', 'total', 'TODAS', 'tareas_vencidas'), 1)
+        self.assertEqual(metric(self.rows, '2026-10-01', 'ara', 'BOGOTA', 'tareas_vencidas'), 1)
+
+    def test_cotizaciones_quietas(self):
+        mes = '2026-10-01'
+        self.assertEqual(metric(self.rows, mes, 'total', 'TODAS', 'cotizaciones_enviadas'), 7)
+        self.assertEqual(metric(self.rows, mes, 'hitachi', 'BOGOTA', 'cotizaciones_por_aprobar'), 1)
+        self.assertEqual(metric(self.rows, '2026-09-01', 'total', 'TODAS', 'cotizaciones_enviadas'), 1)
+        self.assertEqual(metric(self.rows, mes, 'total', 'TODAS', 'cotizaciones_por_aprobar'), 3)
+        self.assertEqual(metric(self.rows, mes, 'total', 'TODAS', 'cotizaciones_por_aprobar_3d'), 1)
+        self.assertEqual(metric(self.rows, mes, 'total', 'TODAS', 'cotizaciones_con_cliente'), 2)
+        self.assertEqual(metric(self.rows, mes, 'total', 'TODAS', 'cotizaciones_cliente_7d'), 1)
+        self.assertEqual(metric(self.rows, mes, 'ara', 'VALLE', 'cotizaciones_cliente_7d'), 1)
+
+    def test_lecturas_de_ronda_dudosas_por_mes_de_bogota(self):
+        self.assertEqual(metric(self.rows, '2026-10-01', 'ara', 'BOGOTA', 'lecturas_ronda'), 2)
+        self.assertEqual(metric(self.rows, '2026-10-01', 'ara', 'BOGOTA', 'lecturas_ronda_dudosas'), 1)
+        self.assertEqual(metric(self.rows, '2026-09-01', 'ara', 'BOGOTA', 'lecturas_ronda_dudosas'), 1)
+
+    def test_actas_en_coordinacion(self):
+        self.assertEqual(metric(self.rows, '2026-10-01', 'total', 'TODAS', 'actas_en_coordinacion'), 2)
+        self.assertEqual(metric(self.rows, '2026-10-01', 'total', 'TODAS', 'actas_en_coordinacion_15d'), 1)
+        self.assertEqual(metric(self.rows, '2026-10-01', 'total', 'BOGOTA', 'actas_en_coordinacion_15d'), 1)
+
+    def test_todas_las_metricas_estan_en_la_migracion(self):
+        sql = open(os.path.join(os.path.dirname(__file__), '..', 'supabase', 'migrations', '243_securityops_tecnicos_y_rondas.sql'), encoding='utf-8').read()
         for r in self.rows:
             self.assertIn(f"'{r['metric']}'", sql)
 

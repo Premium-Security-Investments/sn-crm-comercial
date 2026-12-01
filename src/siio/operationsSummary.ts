@@ -48,6 +48,24 @@ const METRICAS_SEMANA: Record<string, keyof Semana> = {
   revistas_7d: 'revistas', revistas_canceladas_7d: 'revistasCanceladas', jornadas_noche_7d: 'jornadas', jornadas_tarde_7d: 'jornadasTarde',
 };
 
+// Técnicos, cotizaciones, calidad de las rondas y actas de trabajador (extractor v4, 2026-12-01). Cada bloque es null
+// si la corrida no lo trae (corridas anteriores, o la migración 243 sin aplicar): la pantalla no lo muestra.
+export type Tecnicos = { jornadas7d: number; tarde7d: number; tareasAbiertas: number; tareasVencidas: number; cotizPorAprobar: number; cotizPorAprobar3d: number; cotizConCliente: number; cotizCliente7d: number };
+export type CalidadRondas = { lecturas: number; dudosas: number };
+export type Actas = { enCoordinacion: number; enCoordinacion15d: number };
+const METRICAS_TECNICOS: Record<string, keyof Tecnicos> = {
+  jornadas_tecnico_7d: 'jornadas7d', jornadas_tecnico_tarde_7d: 'tarde7d', tareas_abiertas: 'tareasAbiertas', tareas_vencidas: 'tareasVencidas',
+  cotizaciones_por_aprobar: 'cotizPorAprobar', cotizaciones_por_aprobar_3d: 'cotizPorAprobar3d', cotizaciones_con_cliente: 'cotizConCliente', cotizaciones_cliente_7d: 'cotizCliente7d',
+};
+const METRICAS_RONDAS: Record<string, keyof CalidadRondas> = { lecturas_ronda: 'lecturas', lecturas_ronda_dudosas: 'dudosas' };
+const METRICAS_ACTAS: Record<string, keyof Actas> = { actas_en_coordinacion: 'enCoordinacion', actas_en_coordinacion_15d: 'enCoordinacion15d' };
+
+// Las cifras del total de la empresa (client total, regional TODAS) de un mes, en un objeto; null si no hay ninguna.
+function bloque<T extends Record<string, number>>(rows: SiioOperationsMetric[], mes: string, mapa: Record<string, keyof T>, vacio: T): T | null {
+  const filas = rows.filter(row => row.period_month === mes && row.client_key === 'total' && row.regional === 'TODAS' && mapa[row.metric]);
+  return filas.length ? filas.reduce((acc, row) => ({ ...acc, [mapa[row.metric]]: Number(row.value) || 0 }), vacio) : null;
+}
+
 export type OperationsSummary = {
   extractedAt: string | null;
   currentMonth: string;
@@ -60,6 +78,10 @@ export type OperationsSummary = {
   readings: string[];
   // Los últimos 7 días completos (extractor v3, 2026-11-17): null en corridas anteriores, que no las traían.
   semana: Semana | null;
+  tecnicos: Tecnicos | null;
+  calidadRondas: CalidadRondas | null;
+  calidadRondasPrevia: CalidadRondas | null;
+  actas: Actas | null;
 };
 
 const METRIC_FIELD: Record<string, keyof OperationsFigures> = {
@@ -178,8 +200,11 @@ export function deriveOperationsSummary(rows: SiioOperationsMetric[]): Operation
     readings.push(`SecurityOps se usa hoy${where || ' en ninguna regional'}; ${puestos.toLocaleString('es-CO')} puestos en ${pending.length} ${pending.length === 1 ? 'regional siguen' : 'regionales siguen'} en implementación, sin cifras de cumplimiento.`);
   }
 
-  const filasSemana = snapshotRows.filter(row => row.period_month === currentMonth && row.client_key === 'total' && row.regional === 'TODAS' && METRICAS_SEMANA[row.metric]);
-  const semana: Semana | null = filasSemana.length ? filasSemana.reduce((acc, row) => ({ ...acc, [METRICAS_SEMANA[row.metric]]: Number(row.value) || 0 }),
-    { novedadesCriticas: 0, aprovisionamientos: 0, noLlego: 0, revistas: 0, revistasCanceladas: 0, jornadas: 0, jornadasTarde: 0 }) : null;
-  return { extractedAt, currentMonth, previousMonth, provisionsUntil, regionals, coveredRegionals, clients: clientRows, totals, readings, semana };
+  // La semana se buscaba entre las filas de puestos_activos, así que nunca aparecía (corregido el 2026-12-01).
+  const semana = bloque<Semana>(rows, currentMonth, METRICAS_SEMANA, { novedadesCriticas: 0, aprovisionamientos: 0, noLlego: 0, revistas: 0, revistasCanceladas: 0, jornadas: 0, jornadasTarde: 0 });
+  const tecnicos = bloque<Tecnicos>(rows, currentMonth, METRICAS_TECNICOS, { jornadas7d: 0, tarde7d: 0, tareasAbiertas: 0, tareasVencidas: 0, cotizPorAprobar: 0, cotizPorAprobar3d: 0, cotizConCliente: 0, cotizCliente7d: 0 });
+  const calidadRondas = bloque<CalidadRondas>(rows, currentMonth, METRICAS_RONDAS, { lecturas: 0, dudosas: 0 });
+  const calidadRondasPrevia = previousMonth ? bloque<CalidadRondas>(rows, previousMonth, METRICAS_RONDAS, { lecturas: 0, dudosas: 0 }) : null;
+  const actas = bloque<Actas>(rows, currentMonth, METRICAS_ACTAS, { enCoordinacion: 0, enCoordinacion15d: 0 });
+  return { extractedAt, currentMonth, previousMonth, provisionsUntil, regionals, coveredRegionals, clients: clientRows, totals, readings, semana, tecnicos, calidadRondas, calidadRondasPrevia, actas };
 }

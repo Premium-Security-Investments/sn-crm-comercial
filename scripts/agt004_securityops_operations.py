@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 from collections import defaultdict
 
-EXTRACTOR_VERSION = 'agt004-ops-v3'
+EXTRACTOR_VERSION = 'agt004-ops-v4'
 PROJECT = 'security-ops-e8534'
 SOURCE_ID = 'SRC-OPS-SECURITYOPS'
 SUPABASE_REF = 'tyfzjqzcpgwcjnxozaaf'
@@ -64,10 +64,25 @@ FIELDS = {
     # Noche de Bogotá (2026-11-17): revistas de los motorizados y sus jornadas (sin el motorizado: solo cuántas y tarde).
     'revistas_noche': ['puestoId', 'asignadaAt', 'estado'],
     'jornadas_noche': ['regional', 'inicioAt', 'minutosTarde'],
+    # Técnicos y lo que sale de ellos (Juan, 2026-12-01: «avancemos en lo que usted propone»). Sin el técnico: solo cuántas.
+    'jornadas': ['fecha', 'tardanza'],
+    'tareas': ['puestoId', 'sap', 'estado', 'fechaLimite'],
+    # El nombre del puesto solo sirve para ligarla (172 de 222 llegan sin SAP); nunca sale en una fila.
+    'aprobaciones_cotizacion': ['sap', 'puestoName', 'estado', 'enviadaAt', 'enviadaClienteAt', 'respuestaClienteAt', 'respuestaCliente'],
+    # Lecturas de los puntos de control dentro de cada ronda (hoy solo Bogotá).
+    'checkpoint_scans': ['puestoId', 'at', 'alerta', 'sinGps', 'fueraDeRango'],
+    # Actas de novedad de un trabajador: solo en qué paso van y desde cuándo.
+    'reportes_novedad_empleado': ['regional', 'fecha', 'flujo'],
 }
 # La semana de «¿Qué falló?»: los últimos 7 días completos de Bogotá, contados el día de la extracción.
 DIAS_SEMANA = 7
 NOVEDAD_GRAVE = {'critica', 'alta'}
+# Plazos de lo que se queda quieto (propuesta del 2026-12-01; se ajustan con Juan si no sirven).
+TAREA_CERRADA = {'completada', 'cancelada', 'anulada'}
+DIAS_COTIZACION_SIN_APROBAR = 3   # la mediana de noviembre fue 4 días
+DIAS_COTIZACION_SIN_RESPUESTA = 7
+DIAS_ACTA_EN_COORDINACION = 15
+ACTA_PENDIENTE = 'pendiente_coordinacion'  # SecurityOps src/pages/supervisor/reporteNovedadEmpleado.js FLUJO_PENDIENTE
 
 
 # ---------------------------------------------------------------- lógica pura (probada)
@@ -178,6 +193,10 @@ def aggregate(raw, now, local_today=None):
         sap = str(p.get('sap') or '').strip()
         if sap:
             by_sap.setdefault(sap, pid)
+    # Respaldo por nombre, solo cuando el nombre es de un único puesto (las cotizaciones suelen venir sin SAP).
+    by_name = defaultdict(list)
+    for pid, p in puestos.items():
+        by_name[name_key(p.get('name'))].append(pid)
 
     counts = defaultdict(float)
     visited = defaultdict(set)
@@ -186,6 +205,9 @@ def aggregate(raw, now, local_today=None):
 
     def resolve(rec, fallback_client=None):
         pid = rec.get('puestoId') or by_sap.get(str(rec.get('sap') or '').strip())
+        if not pid and rec.get('puestoName'):
+            unicos = by_name.get(name_key(rec.get('puestoName'))) or []
+            pid = unicos[0] if len(unicos) == 1 else None
         p = puestos.get(pid) if pid else None
         if p:
             return pid, client_of(p), regional_of(p.get('regional'))
@@ -294,6 +316,64 @@ def aggregate(raw, now, local_today=None):
             counts[(current_month, 'total', r, 'jornadas_noche_7d')] += 1
             if (j.get('minutosTarde') or 0) > 0:
                 counts[(current_month, 'total', r, 'jornadas_tarde_7d')] += 1
+
+    # Técnicos: puntualidad de la semana (la jornada es del técnico, no de un cliente: va solo al total).
+    for j in raw.get('jornadas', []):
+        if not en_semana(j.get('fecha')):
+            continue
+        counts[(current_month, 'total', 'TODAS', 'jornadas_tecnico_7d')] += 1
+        if j.get('tardanza') is True:
+            counts[(current_month, 'total', 'TODAS', 'jornadas_tecnico_tarde_7d')] += 1
+
+    # Tareas de técnicos abiertas y vencidas, a hoy.
+    for t in raw.get('tareas', []):
+        if (t.get('estado') or 'pendiente') in TAREA_CERRADA:
+            continue
+        pid, client, regional = resolve(t)
+        add(current_month, client, regional, 'tareas_abiertas')
+        limite = str(t.get('fechaLimite') or '')
+        if re.match(r'^\d{4}-\d{2}-\d{2}', limite) and limite[:10] < local_today:
+            add(current_month, client, regional, 'tareas_vencidas')
+        if not pid:
+            unmatched['tareas'] += 1
+
+    # Cotizaciones de trabajos técnicos: enviadas en el mes, y dónde se quedan quietas a hoy.
+    for q in raw.get('aprobaciones_cotizacion', []):
+        pid, client, regional = resolve(q)
+        add(month_of(q.get('enviadaAt')), client, regional, 'cotizaciones_enviadas')
+        estado = q.get('estado') or 'pendiente'
+        enviada = parse_ts(q.get('enviadaAt'))
+        if estado == 'pendiente':
+            add(current_month, client, regional, 'cotizaciones_por_aprobar')
+            if enviada and (now - enviada).days >= DIAS_COTIZACION_SIN_APROBAR:
+                add(current_month, client, regional, 'cotizaciones_por_aprobar_3d')
+        al_cliente = parse_ts(q.get('enviadaClienteAt'))
+        if estado == 'aprobada' and al_cliente and not q.get('respuestaClienteAt') and not q.get('respuestaCliente'):
+            add(current_month, client, regional, 'cotizaciones_con_cliente')
+            if (now - al_cliente).days >= DIAS_COTIZACION_SIN_RESPUESTA:
+                add(current_month, client, regional, 'cotizaciones_cliente_7d')
+        if not pid:
+            unmatched['aprobaciones_cotizacion'] += 1
+
+    # Calidad de las rondas: lecturas de punto de control y las que quedaron con alerta (sin GPS o fuera de rango).
+    for c in raw.get('checkpoint_scans', []):
+        pid, client, regional = resolve(c)
+        month = month_of(local_day(c.get('at')))
+        add(month, client, regional, 'lecturas_ronda')
+        if c.get('alerta') is True or c.get('sinGps') is True or c.get('fueraDeRango') is True:
+            add(month, client, regional, 'lecturas_ronda_dudosas')
+        if not pid:
+            unmatched['checkpoint_scans'] += 1
+
+    # Actas de novedad de trabajador que llevan más de 15 días esperando a coordinación (no son de un cliente).
+    limite_acta = (dt.date.fromisoformat(local_today) - dt.timedelta(days=DIAS_ACTA_EN_COORDINACION)).isoformat()
+    for a in raw.get('reportes_novedad_empleado', []):
+        if a.get('flujo') != ACTA_PENDIENTE:
+            continue
+        for r in (regional_of(a.get('regional')), 'TODAS'):
+            counts[(current_month, 'total', r, 'actas_en_coordinacion')] += 1
+            if str(a.get('fecha') or '9999')[:10] < limite_acta:
+                counts[(current_month, 'total', r, 'actas_en_coordinacion_15d')] += 1
 
     for (month, client, regional), pids in visited.items():
         counts[(month, client, regional, 'puestos_visitados')] = len(pids)
@@ -434,6 +514,12 @@ def extract(since):
         'rondas': _run_query(token, 'rondas', _range('iniciadaEn', start_ts, end_ts, 'timestampValue')),
         'revistas_noche': _run_query(token, 'revistas_noche', _range('asignadaAt', start_ts, end_ts, 'timestampValue')),
         'jornadas_noche': _run_query(token, 'jornadas_noche', _range('inicioAt', start_ts, end_ts, 'timestampValue')),
+        'jornadas': _run_query(token, 'jornadas', _range('fecha', since, '9999-12-31', 'stringValue')),
+        # Abiertas pueden ser viejas: se leen todas (cientos, pocos campos).
+        'tareas': _run_query(token, 'tareas'),
+        'aprobaciones_cotizacion': _run_query(token, 'aprobaciones_cotizacion'),
+        'checkpoint_scans': _run_query(token, 'checkpoint_scans', _range('at', start_ts, end_ts, 'timestampValue')),
+        'reportes_novedad_empleado': _run_query(token, 'reportes_novedad_empleado'),
     }
     # reportes_fallas trae todo el histórico para los abiertos; los creados se cuentan desde `since`.
     return raw
