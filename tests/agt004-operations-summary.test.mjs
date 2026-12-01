@@ -85,3 +85,37 @@ test('las lecturas dicen cifra, base y corte, sin porcentajes de regionales sin 
     'SecurityOps se usa hoy en Bogotá; 378 puestos en 2 regionales siguen en implementación, sin cifras de cumplimiento.',
   ]);
 });
+
+test('la semana aparece cuando la corrida la trae (antes se buscaba entre los puestos y nunca salía)', () => {
+  const summary = deriveOperationsSummary(fixture.concat([
+    row(OCT, 'total', 'TODAS', 'novedades_criticas_7d', 4),
+    row(OCT, 'total', 'TODAS', 'jornadas_noche_7d', 30),
+    row(OCT, 'total', 'TODAS', 'jornadas_tarde_7d', 12),
+  ]));
+  assert.equal(summary.semana.novedadesCriticas, 4);
+  assert.equal(summary.semana.jornadasTarde, 12);
+  assert.equal(summary.semana.revistas, 0);
+});
+
+test('técnicos, rondas y actas salen del total de la empresa; sin filas, cada bloque es null', () => {
+  const sin = deriveOperationsSummary(fixture);
+  assert.equal(sin.semana, null);
+  assert.equal(sin.tecnicos, null);
+  assert.equal(sin.calidadRondas, null);
+  assert.equal(sin.actas, null);
+  const con = deriveOperationsSummary(fixture.concat([
+    row(OCT, 'total', 'TODAS', 'jornadas_tecnico_7d', 122),
+    row(OCT, 'total', 'TODAS', 'jornadas_tecnico_tarde_7d', 50),
+    row(OCT, 'total', 'TODAS', 'tareas_vencidas', 36),
+    row(OCT, 'total', 'BOGOTA', 'tareas_vencidas', 20),   // por regional: no se suma al total
+    row(OCT, 'total', 'TODAS', 'cotizaciones_por_aprobar_3d', 51),
+    row(OCT, 'total', 'TODAS', 'lecturas_ronda', 5202),
+    row(OCT, 'total', 'TODAS', 'lecturas_ronda_dudosas', 389),
+    row(SEP, 'total', 'TODAS', 'lecturas_ronda_dudosas', 7),  // otro mes
+    row(OCT, 'total', 'TODAS', 'actas_en_coordinacion_15d', 27),
+  ]));
+  assert.deepEqual(con.tecnicos, { jornadas7d: 122, tarde7d: 50, tareasAbiertas: 0, tareasVencidas: 36, cotizPorAprobar: 0, cotizPorAprobar3d: 51, cotizConCliente: 0, cotizCliente7d: 0 });
+  assert.deepEqual(con.calidadRondas, { lecturas: 5202, dudosas: 389 });
+  assert.deepEqual(con.calidadRondasPrevia, { lecturas: 0, dudosas: 7 });
+  assert.deepEqual(con.actas, { enCoordinacion: 0, enCoordinacion15d: 27 });
+});
