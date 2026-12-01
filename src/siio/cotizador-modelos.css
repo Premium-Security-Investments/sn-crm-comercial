@@ -83,3 +83,10 @@
 .cm-modo { display: block; font-size: 11px; color: #92400e; }
 /* Opciones y merma, una debajo de la otra: lado a lado no caben sin cortar columnas. */
 .cm-dos { grid-template-columns: 1fr; gap: 0; }
+
+/* «Qué compone este escenario» (vista interna). */
+.cm-descripcion dl { display: grid; grid-template-columns: 230px 1fr; gap: 6px 14px; margin: 8px 0 0; font-size: 13px; }
+.cm-descripcion dt { color: #52627a; font-weight: 600; }
+.cm-descripcion dd { margin: 0; color: #10213d; }
+.cm-nota-escenario { margin: 6px 0 4px; padding: 8px 10px; background: #f4f7fb; border-radius: 8px; color: #10213d; font-size: 13px; white-space: pre-line; }
+@media (max-width: 900px) { .cm-descripcion dl { grid-template-columns: 1fr; } }
