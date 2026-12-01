@@ -139,10 +139,13 @@ test('una carpeta del 7z no se lee como archivo aunque la ficha no lo diga, y un
 test('un intento fallido de una revisión vieja se repite una vez; el de la revisión actual o uno bueno, no', () => {
   const versions = [{ id: 'v7z', name: '002Borradores.7z', current: true, storage_path: 'p', created_at: '2026-11-29' }];
   const carga = { id: 'e0', document_version_id: 'v7z', extractor_version: 'tender-document-text-extraction@3', status: 'gap', char_count: 0, metadata: { gap_reason: 'unsupported_type' }, created_at: '2026-11-29' };
-  const fallidoViejo = { id: 'e1', document_version_id: 'v7z', extractor_version: TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION, status: 'gap', char_count: 0, metadata: { gap_reason: 'extraction_error', error: '[object Object]' }, created_at: '2026-12-01T22:00:00Z' };
+  // La lectura del 1-dic quedó con la etiqueta de la revisión 1; la nueva lleva «-r2» y no choca con la única por etiqueta.
+  assert.equal(TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION, 'tender-document-legacy-office-r2@4');
+  const fallidoViejo = { id: 'e1', document_version_id: 'v7z', extractor_version: 'tender-document-legacy-office@4', status: 'gap', char_count: 0, metadata: { gap_reason: 'extraction_error', error: '[object Object]' }, created_at: '2026-12-01T22:00:00Z' };
   assert.deepEqual(selectLegacyOfficeCandidates(versions, [carga, fallidoViejo]).map(row => row.id), ['v7z'], 'el del 1-dic se repite');
-  const fallidoNuevo = { ...fallidoViejo, id: 'e2', metadata: { ...fallidoViejo.metadata, revision: SEGUNDA_LECTURA_REVISION } };
+  const fallidoNuevo = { ...fallidoViejo, id: 'e2', extractor_version: TENDER_DOCUMENT_LEGACY_OFFICE_EXTRACTOR_VERSION, metadata: { ...fallidoViejo.metadata, revision: SEGUNDA_LECTURA_REVISION } };
   assert.deepEqual(selectLegacyOfficeCandidates(versions, [carga, fallidoViejo, fallidoNuevo]), [], 'con la revisión actual ya no');
   const bueno = { ...fallidoViejo, id: 'e3', status: 'ok', char_count: 10, metadata: {} };
+  assert.equal(SEGUNDA_LECTURA_REVISION, 2);
   assert.deepEqual(selectLegacyOfficeCandidates(versions, [carga, bueno]), [], 'lo que salió bien no se repite');
 });
