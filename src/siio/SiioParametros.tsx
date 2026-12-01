@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { api } from '../apiClient';
-import { deudaSinRegistrar } from './fuentesAlDia';
+import { deudaSinRegistrar, sinPermisoEnAvancys } from './fuentesAlDia';
 import type { Creditos } from './SiioTorreAvancys';
 
 // La pestaña «Parámetros» de la Torre (Juan, 2026-11-13): lo que Avancys no tiene y debe ingresar una persona, cada
@@ -137,7 +137,9 @@ function Editor({ parametro, vigentes, puedeEditar, onGuardado, creditos }: { pa
 // como obligación se pide a Tesorería, que lo registra en Avancys o lo deja abajo.
 function CreditosDeAvancys({ creditos, manuales }: { creditos: Creditos | null; manuales: Fila[] }) {
   if (!creditos) return <p className="siio-nota">Avancys todavía no respondió con los créditos.</p>;
-  if (creditos.error) return <p className="siio-alert-text">No se pudieron leer los créditos de Avancys: {creditos.error}</p>;
+  if (creditos.error) return <p className="siio-alert-text">{sinPermisoEnAvancys(creditos.error)
+    ? <>Avancys no deja leer los créditos: el usuario de integración no tiene permiso sobre las obligaciones financieras. Mientras el <strong>administrador de Avancys</strong> no lo devuelva, aquí no se ven los créditos registrados.</>
+    : <>No se pudieron leer los créditos de Avancys: {creditos.error}</>}</p>;
   const registradas = creditos.registradas || [];
   const pendientes = deudaSinRegistrar(creditos.sin_registrar, manuales);
   return <div className="siio-parametro-creditos">
