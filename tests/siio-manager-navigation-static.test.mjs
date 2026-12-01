@@ -19,7 +19,8 @@ assert.doesNotMatch(main, /function SiioDashboard\(/);
 
 const executive = readFileSync('src/siio/SiioExecutiveView.tsx', 'utf8');
 assert.match(executive, /period/);
-assert.match(executive, /area/);
+// El filtro de área de nómina salió el 2026-12-01: la nómina por área viene de Avancys con todas las áreas del mes.
+assert.match(executive, /SiioNominaPorArea/);
 assert.match(executive, /navigateSiioView\('seguimiento'/);
 assert.doesNotMatch(navigation, /Fuentes e inteligencia|'agentes'/, 'Fuentes y Agentes salen de la Torre (Juan 2026-10-11)');
 assert.doesNotMatch(dashboard, /global.*filter/i);
