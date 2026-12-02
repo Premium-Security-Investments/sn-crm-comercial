@@ -90,3 +90,6 @@
 .cm-descripcion dd { margin: 0; color: #10213d; }
 .cm-nota-escenario { margin: 6px 0 4px; padding: 8px 10px; background: #f4f7fb; border-radius: 8px; color: #10213d; font-size: 13px; white-space: pre-line; }
 @media (max-width: 900px) { .cm-descripcion dl { grid-template-columns: 1fr; } }
+
+/* Encabezado de grupos en la tabla por ciudad: cantidades frente a pesos (Juan, 2-dic). */
+.cm tr.cm-grupo th { text-align: center; color: #10213d; font-weight: 700; border-bottom: 2px solid #c9d6e6; padding-bottom: 4px; }
