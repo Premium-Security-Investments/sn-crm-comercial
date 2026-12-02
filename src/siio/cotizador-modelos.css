@@ -109,15 +109,12 @@
 .cm-link { border: 0; background: none; padding: 0; color: #174ea6; text-decoration: underline; font: inherit; cursor: pointer; }
 .cm-por-tipo td b { color: #0b2a5b; font-size: 1.05em; }
 /* Tarjetas de precio por tipo de tienda (Juan, 2-dic): el precio por tienda se lee de un vistazo. */
-.cm-tarjetas-tipo { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 4px 0 16px; }
-.cm-tt { background: #0b2a5b; border-radius: 14px; padding: 14px 16px; color: #fff; }
-.cm-tt small, .cm-tt span { display: block; font-size: 12px; color: #cfd9ea; }
-.cm-tt small { font-weight: 700; color: #fff; font-size: 13px; }
-.cm-tt b { display: block; margin: 6px 0 2px; font-size: 30px; line-height: 1.1; color: #fff; }
-.cm-tt .cm-tt-hoy { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.18); }
-.cm-tt.cm-tt-actual { background: #e7effc; }
-.cm-tt.cm-tt-actual small, .cm-tt.cm-tt-actual b { color: #0b2a5b; }
-.cm-tt.cm-tt-actual span { color: #44546d; }
-.cm-tt.cm-tt-actual .cm-tt-hoy { border-top-color: #c9d6e6; }
+.cm-tarjetas-tipo { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 4px 0 14px; }
+.cm-tt { background: #fff; border: 1px solid #dbe4f0; border-radius: 10px; padding: 10px 12px; }
+.cm-tt small, .cm-tt span { display: block; font-size: 12px; color: #5d6b80; }
+.cm-tt small { font-weight: 600; color: #10213d; }
+.cm-tt b { display: block; margin: 2px 0; font-size: 20px; line-height: 1.2; color: #174ea6; }
+.cm-tt .cm-tt-hoy { margin-top: 4px; }
+.cm-tt.cm-tt-actual b { color: #44546d; }
 .cm-por-tipo th.cm-col-precio, .cm-por-tipo td.cm-col-precio { background: #e7effc; }
 .cm-por-tipo td.cm-col-precio b { font-size: 1.15em; }
