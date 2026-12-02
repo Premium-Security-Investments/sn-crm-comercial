@@ -198,18 +198,20 @@ export function CotizadorModelos() {
               })}</tbody></table></div>
           </section>
         </div>
-        <section className="cm-hoja cm-interna"><h2>Nuestro lado <span className="cm-insignia">INTERNO · no se muestra al cliente</span></h2>
-          <table><thead><tr><th>$ millones al mes</th><th>Hoy</th><th>Con el modelo (opción {opcion})</th></tr></thead>
-            <tbody><tr><td>Ingreso</td><td>{pesos(t.valor)}</td><td>{pesos(t.totalModelo)}</td></tr><tr><td>Costo directo</td><td>{pesos(t.costoHoy)}</td><td>{pesos(t.costoModelo)}</td></tr>
-              {t.ahorroCentral !== 0 && <tr><td>Central de monitoreo ({entero(t.centralPersonasHoy)} → {entero(t.centralPersonasModelo)} operadores), ya restado del costo</td><td></td><td className={t.ahorroCentral > 0 ? 'cm-bien' : 'cm-mal'}>{t.ahorroCentral > 0 ? '−' : '+'}{pesos(Math.abs(t.ahorroCentral))}</td></tr>}</tbody>
+        <section className="cm-hoja cm-interna"><h2>Nuestro lado <span className="cm-insignia">INTERNO · no se muestra al cliente</span><small>$ millones al mes</small></h2>
+          <table><thead><tr><th></th><th>Hoy</th><th>Modelo ({opcion})</th></tr></thead>
+            <tbody><tr><td>Ingreso</td><td>{pesos(t.valor)}</td><td>{pesos(t.totalModelo)}</td></tr>
+              <tr><td>Costo de hombres y analítica</td><td>{pesos(t.costoHoy - (t.costoCentralHoy || 0))}</td><td>{pesos(t.costoModelo - (t.costoCentralModelo || 0))}</td></tr>
+              {(t.costoCentralHoy || t.costoCentralModelo) ? <tr><td>Central de monitoreo ({entero(t.centralPersonasHoy)} → {entero(t.centralPersonasModelo)} operadores)</td><td>{pesos(t.costoCentralHoy)}</td><td>{pesos(t.costoCentralModelo)}</td></tr> : null}</tbody>
             <tfoot><tr><td>Margen bruto</td><td>{pesos(t.margenHoy)} ({t.valor ? Math.round((t.margenHoy / t.valor) * 100) : 0} %)</td><td>{pesos(t.margenModelo)} ({t.totalModelo ? Math.round((t.margenModelo / t.totalModelo) * 100) : 0} %)</td></tr></tfoot></table>
           <small className="cm-nota">Margen bruto: antes de gastos indirectos, impuestos e intereses.</small>
           {r.unidad.pierde
             ? <div className="notice error">Cada unidad de reacción cuesta ${r.unidad.costo.toFixed(1).replace('.', ',')} M y se cobra a ${r.unidad.precio} M: pierde plata.</div>
             : <small className="cm-nota">Cada unidad de reacción cuesta ${r.unidad.costo.toFixed(1).replace('.', ',')} M y se cobra a ${r.unidad.precio} M (margen {Math.round(r.unidad.margenPct * 100)} %).</small>}
-          <h3>Supuestos por ciudad</h3>
-          <table><thead><tr><th>Ciudad</th><th>Margen del guarda hoy</th><th>Supervisores hoy (estimado)</th></tr></thead>
+          <h3>Datos por ciudad <small className="cm-nota">Avancys, promedio ago–oct 2026</small></h3>
+          <table><thead><tr><th>Ciudad</th><th>Margen del guarda hoy (%)</th><th>Supervisores hoy (personas)</th></tr></thead>
             <tbody>{zonasOrdenadas.map(z => <tr key={z.zona}><td>{z.zona}</td><td><Numero valor={Math.round((s.zonas[z.zona]?.margen ?? 0) * 1000) / 10} paso={0.1} sufijo="%" onChange={n => zona(z.zona, { margen: n / 100 })} /></td><td><Numero valor={s.zonas[z.zona]?.supervisoresHoy ?? 0} paso={0.1} onChange={n => zona(z.zona, { supervisoresHoy: n })} /></td></tr>)}</tbody></table>
+          <small className="cm-nota">Supervisores: los 95 de la empresa repartidos según el peso de ARA en cada ciudad (Avancys no liga supervisor con cliente).</small>
         </section>
         <DescripcionEscenario nombre={nombreEscenario} corte={datos.corte} s={s} r={r} opcion={opcion} precioAnalitica={precioOpcion(opcion)} />
       </section>
@@ -225,18 +227,36 @@ function DescripcionEscenario({ nombre, corte, s, r, opcion, precioAnalitica }: 
   const porModo = (m: ModoZona) => r.zonas.filter(z => z.modo === m).map(z => `${z.zona} (${z.tiendas})`);
   const central = { ...VACIO.central!, ...(s.central || {}) };
   const p = s.proporciones;
+  const t = r.total;
+  const notas = (s.nota || '').split(/\n+/).map(x => x.replace(/^[-•·]\s*/, '').trim()).filter(Boolean);
   return <section className="cm-hoja cm-interna cm-descripcion">
-    <h2>Qué compone este escenario <span className="cm-insignia">INTERNO</span><small>{nombre ? `«${nombre}»` : 'Escenario sin guardar'} · datos de tiendas al {corte}</small></h2>
-    {s.nota && <p className="cm-nota-escenario">{s.nota}</p>}
-    <dl>
-      <dt>Nuevo Modelo</dt><dd>{lista(porModo('modelo'))}. Guarda solo en tiendas A; unidades de reacción y analítica en todas.</dd>
-      <dt>Guarda y analítica</dt><dd>{lista(porModo('guarda_analitica'))}.</dd>
-      <dt>Modelo Actual</dt><dd>{lista(porModo('fuera'))}.</dd>
-      <dt>Precios al cliente</dt><dd>Unidad de reacción (una persona en moto, turno de 12 h): ${num(s.precioUnidad)} M al mes. Analítica, opción {opcion}: ${num(precioAnalitica)} M por tienda al mes{opcion === 'E' ? `, más el ${Math.round(s.opcionE.parteMerma * 100)} % de la merma evitada` : ''}.</dd>
-      <dt>Cobertura (tiendas por unidad, día / noche)</dt><dd>Nivel A (con guarda): {num(p.A.dia)} / {num(p.A.noche)} · Nivel B: {num(p.B.dia)} / {num(p.B.noche)} · Nivel C: {num(p.C.dia)} / {num(p.C.noche)}. Resultado: {r.total.unidades} unidades ({r.total.unidadesDia} de día, {r.total.unidadesNoche} de noche).</dd>
-      <dt>Costos nuestros</dt><dd>{num(s.personasPorTurno)} supervisores por turno de 12 h a ${num(s.costoPersona)} M por supervisor; analítica a ${num(s.costoAnalitica)} M por tienda; guarda nuevo en tienda A sin guarda: ${num(s.valorGuardaNuevo)} M.</dd>
-      <dt>Central de monitoreo</dt><dd>{central.puestosHoy || central.puestosModelo ? `${num(central.puestosHoy)} puestos de 24 h hoy → ${num(central.puestosModelo)} con el modelo, ${num(central.personasPorPuesto)} personas por puesto, $${num(central.costoPersona)} M por operador (ahorro de $${Math.round(r.total.ahorroCentral)} M al mes).` : 'No incluida.'}</dd>
-      <dt>Merma</dt><dd>Escenario de reducción del {Math.round(s.reduccionMerma * 100)} % sobre la merma desconocida de las tiendas incluidas (no es compromiso).</dd>
-    </dl>
+    <h2>Qué compone este escenario <span className="cm-insignia">INTERNO</span><small>{nombre || 'Escenario sin guardar'} · tiendas al {corte}</small></h2>
+    <div className="cm-desc-grid">
+      <div><h3>Ciudades</h3><ul>
+        <li><b>Nuevo Modelo:</b> {lista(porModo('modelo'))}</li>
+        <li><b>Guarda y analítica:</b> {lista(porModo('guarda_analitica'))}</li>
+        <li><b>Modelo Actual:</b> {lista(porModo('fuera'))}</li>
+      </ul></div>
+      <div><h3>Unidades de reacción</h3><ul>
+        <li>{t.unidades} turnos de 12 h ({t.unidadesDia} de día, {t.unidadesNoche} de noche) · {entero(t.unidades * s.personasPorTurno)} supervisores en moto</li>
+        <li>Precio al cliente: ${num(s.precioUnidad)} M por turno</li>
+        <li>Costo: {num(s.personasPorTurno)} supervisores por turno a ${num(s.costoPersona)} M</li>
+        <li>Cobertura: A, 1 cada {num(p.A.dia)} de día y {num(p.A.noche)} de noche · B, 1 cada {num(p.B.dia)} y {num(p.B.noche)} · C, 1 cada {num(p.C.dia)} y {num(p.C.noche)}</li>
+      </ul></div>
+      <div><h3>Analítica</h3><ul>
+        <li>Opción {opcion}: ${num(precioAnalitica)} M por tienda al mes{opcion === 'E' ? ` + ${Math.round(s.opcionE.parteMerma * 100)} % de la merma evitada` : ''}</li>
+        <li>Costo: ${num(s.costoAnalitica)} M por tienda</li>
+      </ul></div>
+      <div><h3>Central de monitoreo</h3><ul>
+        {central.puestosHoy || central.puestosModelo
+          ? <><li>{num(central.puestosHoy)} → {num(central.puestosModelo)} puestos de 24 h · {num(central.personasPorPuesto)} operadores por puesto</li><li>${num(central.costoPersona)} M por operador · ahorro ${Math.round(t.ahorroCentral)} M al mes</li></>
+          : <li>No incluida</li>}
+      </ul></div>
+      <div><h3>Otros</h3><ul>
+        <li>Guarda nuevo en tienda A sin guarda: ${num(s.valorGuardaNuevo)} M</li>
+        <li>Merma: escenario de reducción del {Math.round(s.reduccionMerma * 100)} % (no es compromiso)</li>
+      </ul></div>
+      {notas.length > 0 && <div><h3>Notas</h3><ul>{notas.map((n, i) => <li key={i}>{n}</li>)}</ul></div>}
+    </div>
   </section>;
 }
