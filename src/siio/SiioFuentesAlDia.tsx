@@ -23,12 +23,14 @@ export function SiioFuentesAlDia({ t, excelHasta, forecast }: { t: TorreAvancys;
   const filas = fuentesAlDia({ hoy: new Date(), torre: t.torre as EntradaFuentes['torre'], excelHasta, forecast, historico, creditosManuales });
   const altas = filas.filter(fila => fila.prioridad === 'alta').length;
   return <section className="siio-panel" aria-label="¿Las fuentes están al día?">
-    <h2>¿Las fuentes están al día? {altas ? <span className="siio-conteo">{altas}</span> : null}</h2>
+    {/* Reglas de la Portada (17-nov): el título es la pregunta y el bloque dice su periodo. */}
+    <div className="siio-sub"><h2>¿Las fuentes están al día? {altas ? <span className="siio-conteo">{altas}</span> : null}</h2><span className="siio-chip vivo">A hoy</span></div>
     <p className="siio-nota" style={{ margin: '4px 0 8px' }}>La Torre muestra lo que el sistema tiene. Cuando falta, aquí se ve qué, quién responde y hace cuánto.</p>
     {filas.length ? <div className="siio-tabla-wrap"><table className="siio-tabla apilable">
       <thead><tr><th>Atraso</th><th>Qué falta</th><th>Responsable</th><th>Efecto en la Torre</th></tr></thead>
       <tbody>{filas.map(fila => <tr key={fila.clave}>
-        <td><span className={`siio-plazo ${fila.prioridad}`}><strong>{fila.ficha.valor}</strong><small>{fila.ficha.unidad}</small></span></td>
+        {/* Rojo solo para lo grave; el ámbar es «puede cambiar», no prioridad media (regla 4 de la Portada). */}
+        <td><span className={`siio-plazo${fila.prioridad === 'alta' ? ' alta' : ''}`}><strong>{fila.ficha.valor}</strong><small>{fila.ficha.unidad}</small></span></td>
         <td><span className="nombre">{fila.que}</span><small className="siio-nota">{fila.detalle}</small></td>
         <td data-etiqueta="Responsable"><strong>{fila.responsable}</strong></td>
         <td data-etiqueta="Efecto">{fila.efecto}</td>

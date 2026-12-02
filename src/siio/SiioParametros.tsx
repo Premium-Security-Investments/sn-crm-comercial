@@ -207,9 +207,11 @@ export function SiioPestanaParametros({ creditos = null }: { creditos?: Creditos
   if (!datos) return <p className="siio-nota">Cargando los parámetros…</p>;
   const nombres = new Map(datos.catalogo.map(parametro => [parametro.clave, parametro.nombre]));
   const catalogo = [...datos.catalogo].sort((a, b) => a.numero - b.numero);
+  const sinConfirmar = datos.vigentes.filter(version => version.estado === 'sin_confirmar').length;
 
   return <section className="siio-panel" aria-label="Parámetros">
-    <h2>Parámetros · lo que Avancys no tiene y una persona mantiene</h2>
+    {/* Reglas de la Portada (17-nov): el título es la pregunta y el bloque dice su periodo; el ámbar avisa lo que puede cambiar. */}
+    <div className="siio-sub"><h2>¿Están al día los datos que Avancys no tiene?</h2>{sinConfirmar ? <span className="siio-chip confirmar">A hoy · {sinConfirmar} sin confirmar</span> : <span className="siio-chip vivo">A hoy</span>}</div>
     <p className="siio-nota" style={{ margin: '4px 0 8px' }}>La Torre sale de Avancys; aquí va solo lo que Avancys no tiene, cada cosa con su encargado. Cada cambio guarda versión e historial. Ven todos; cambian Gerencia y administración.</p>
     {!datos.disponible ? <p className="siio-alert-text" role="status">La tabla de parámetros todavía no existe en la base: se pueden ver los puntos, pero no guardar.</p> : null}
     <div className="siio-tabla-wrap"><table className="siio-tabla apilable siio-tabla-parametros">
