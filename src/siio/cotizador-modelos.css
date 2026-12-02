@@ -102,9 +102,9 @@
 .cm .cm-tabla td:first-child { min-width: 96px; }
 .cm h3 small.cm-nota { display: inline; margin-left: 6px; font-weight: 400; }
 /* Tienda X Riesgo (2-dic): campos de reacción por nivel y tabla de precio por tipo de tienda. */
-.cm-hoja .cm-seg { display: flex; margin-bottom: 6px; }
-.cm-hoja .cm-seg { width: 100%; box-sizing: border-box; }
-.cm-hoja .cm-seg button { flex: 1; min-width: 0; padding: 6px 4px; white-space: normal; line-height: 1.2; }
-.cm-trio .cm-campo { flex: 1; min-width: 0; }
+.cm-trio .cm-nivel { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cm-trio .cm-nivel small { color: #5b6b82; font-size: 11px; }
+.cm-trio .cm-campo, .cm-trio input { width: 100%; min-width: 0; box-sizing: border-box; }
+.cm-objetivo { margin-top: 10px; }
 .cm-link { border: 0; background: none; padding: 0; color: #174ea6; text-decoration: underline; font: inherit; cursor: pointer; }
 .cm-por-tipo td b { color: #0b2a5b; font-size: 1.05em; }
