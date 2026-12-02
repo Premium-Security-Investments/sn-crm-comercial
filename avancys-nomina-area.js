@@ -21,7 +21,7 @@ export function claveDeNomina(mes) {
   return /^\d{4}-\d{2}$/.test(String(mes || '')) ? `nomina:${mes}` : null;
 }
 
-function dominioDePersonal(mes) {
+export function dominioDePersonal(mes) {
   const rango = rangoDelMes(mes);
   if (!rango) return null;
   const cuentas = CUENTAS_DE_PERSONAL.map(prefijo => ['account_id.code', '=like', `${prefijo}%`]);

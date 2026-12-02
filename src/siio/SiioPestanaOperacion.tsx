@@ -1,4 +1,5 @@
-import { CifraKit, millones, sinCodigo, type NotasCredito } from './SiioTorreAvancys';
+import { useEffect, useState } from 'react';
+import { CifraKit, conGuardado, millones, sinCodigo, type NotasCredito } from './SiioTorreAvancys';
 import { SiioOperationsDetail } from './SiioOperationsPanel';
 import { monthLabel, provisionRate, regionalName, type Actas, type CalidadRondas, type OperationsSummary, type Semana, type Tecnicos } from './operationsSummary';
 
@@ -67,6 +68,55 @@ function LaSemana({ semana }: { semana: Semana }) {
   </div>;
 }
 
+// 1. ¿Estamos prestando el servicio que cobramos? (Juan, 2026-12-02: «vamos»). Horas facturadas frente a horas pagadas en
+// nómina, por ciudad, del último mes cerrado contra el anterior. Avancys no liga cada guarda a un cliente: por eso es
+// por ciudad, con el cliente principal cuando pesa la mitad o más. Cálculo en avancys-horas-prestadas.js.
+export const UMBRAL_HORAS = 0.1;
+export const PESO_CLIENTE_PRINCIPAL = 0.5;
+type FilaHoras = { ciudad: string; facturadas: number; pagadas: number; personas: number; diferencia: number | null; cliente_principal: string | null; participacion: number | null };
+type HorasPrestadas = { mes: string; centros?: FilaHoras[]; total?: { facturadas: number; pagadas: number; diferencia: number | null }; sin_centro?: number; legible?: boolean; autenticado?: boolean; motivo?: string; desde_guardado?: boolean; medido_en?: string };
+const pct = (valor: number | null) => (valor === null ? '—' : `${valor > 0 ? '+' : ''}${Math.round(valor * 100)}\u00a0%`);
+const CON_TILDE: Record<string, string> = { BOGOTA: 'Bogotá', MEDELLIN: 'Medellín', CALARCA: 'Calarcá', QUINDIO: 'Quindío' };
+const ciudadBonita = (ciudad: string) => CON_TILDE[ciudad] || ciudad.charAt(0) + ciudad.slice(1).toLowerCase();
+
+function useHoras(mes: string | null) {
+  const [datos, setDatos] = useState<HorasPrestadas | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    if (!mes) return;
+    setDatos(null); setError(false);
+    void conGuardado<HorasPrestadas>(`/api/siio/avancys/horas-prestadas?mes=${encodeURIComponent(mes)}`, { aplicar: setDatos, fallar: () => setError(true) });
+  }, [mes]);
+  return { datos, error };
+}
+
+function HorasPrestadasPorCiudad({ mes }: { mes: string | null }) {
+  const actual = useHoras(mes);
+  const anterior = useHoras(mes ? mesAnterior(mes) : null);
+  if (!mes) return <p className="siio-nota">Esperando el último mes cerrado de Avancys.</p>;
+  if (actual.error) return <p className="siio-alert-text">No se pudieron leer las horas de Avancys.</p>;
+  const d = actual.datos;
+  if (!d) return <p className="siio-nota">Leyendo la nómina y los servicios de Avancys (tarda cerca de un minuto la primera vez)…</p>;
+  if (d.legible === false || d.autenticado === false || !d.centros) return <p className="siio-alert-text">Avancys no respondió: {d.motivo || 'sin detalle'}.</p>;
+  const previo = new Map((anterior.datos?.centros || []).map(f => [f.ciudad, f.diferencia]));
+  const enRojo = d.centros.filter(f => f.diferencia !== null && f.diferencia >= UMBRAL_HORAS);
+  return <>
+    {enRojo.length ? <p className="siio-alert-text" style={{ marginBottom: 8 }}><strong>{enRojo.map(f => `${ciudadBonita(f.ciudad)} ${pct(f.diferencia)}`).join(' · ')}:</strong> se facturan más horas de las que se pagan en nómina. Aclarar si son horas trabajadas y no pagadas, guardas pagados desde otra ciudad o servicio facturado que no se presta · <strong>Operaciones</strong>.</p> : <p className="siio-nota" style={{ marginBottom: 8 }}>En ninguna ciudad las horas facturadas pasan en más del {Math.round(UMBRAL_HORAS * 100)} % a las pagadas.</p>}
+    <div className="siio-tabla-wrap"><table className="siio-tabla apilable">
+      <thead><tr><th>Ciudad</th><th className="num">Horas facturadas</th><th className="num">Horas pagadas</th><th className="num total">Diferencia</th><th className="num">{mayuscula(nombreMes(mesAnterior(mes)))}</th></tr></thead>
+      <tbody>{d.centros.map(f => <tr key={f.ciudad}>
+        <td><span className="nombre">{ciudadBonita(f.ciudad)}</span>{f.cliente_principal && (f.participacion || 0) >= PESO_CLIENTE_PRINCIPAL ? <small className="siio-nota" style={{ display: 'block' }}>{Math.round((f.participacion || 0) * 100)} % {sinCodigo(f.cliente_principal)}</small> : null}</td>
+        <td className="num" data-etiqueta="Horas facturadas"><strong>{cuenta(f.facturadas)}</strong></td>
+        <td className="num" data-etiqueta="Horas pagadas"><strong>{cuenta(f.pagadas)}</strong><small className="siio-nota" style={{ display: 'block' }}>{cuenta(f.personas)} guardas</small></td>
+        <td className={`num total${f.diferencia !== null && f.diferencia >= UMBRAL_HORAS ? ' mal' : ''}`}><strong>{pct(f.diferencia)}</strong></td>
+        <td className="num" data-etiqueta={mayuscula(nombreMes(mesAnterior(mes)))}>{previo.has(f.ciudad) ? pct(previo.get(f.ciudad) ?? null) : '—'}</td>
+      </tr>)}</tbody>
+      {d.total ? <tfoot><tr><th>Total</th><th className="num" data-etiqueta="Horas facturadas">{cuenta(d.total.facturadas)}</th><th className="num" data-etiqueta="Horas pagadas">{cuenta(d.total.pagadas)}</th><th className="num total">{pct(d.total.diferencia)}</th><th className="num">—</th></tr></tfoot> : null}
+    </table></div>
+    <p className="siio-nota" style={{ marginTop: 6 }}>Horas facturadas: los servicios de vigilancia física vigentes en Avancys, en la ciudad cuyo centro paga a sus guardas. Horas pagadas: la nómina liquidada del mes (días de sueldo × jornada legal + horas extra; sin vacaciones). Por ciudad, no por cliente: Avancys no dice a qué cliente trabaja cada guarda.{d.sin_centro ? ` ${cuenta(d.sin_centro)} horas facturadas en ciudades sin centro de nómina no entran.` : ''}</p>
+  </>;
+}
+
 // Umbrales en rojo de lo traído el 2026-12-01 (propuesta del agente; se ajustan con Juan si no sirven).
 export const UMBRAL_TECNICOS_TARDE = 0.3;
 export const UMBRAL_LECTURAS_DUDOSAS = 0.1;
@@ -116,7 +166,7 @@ function AtencionTecnica({ tecnicos }: { tecnicos: Tecnicos }) {
   </div>;
 }
 
-export function SiioPestanaOperacion({ notas, ops, hoy = new Date() }: { notas: NotasCredito | null | undefined; ops: OperationsSummary | null; hoy?: Date }) {
+export function SiioPestanaOperacion({ notas, ops, hoy = new Date(), mesCerrado = null }: { notas: NotasCredito | null | undefined; ops: OperationsSummary | null; hoy?: Date; mesCerrado?: string | null }) {
   const dias = ops?.extractedAt ? Math.floor((hoy.getTime() - new Date(ops.extractedAt).getTime()) / 86400000) : null;
   const corte = ops?.extractedAt ? fechaLarga(ops.extractedAt) : null;
   const periodoOps = ops ? `${mayuscula(monthLabel(ops.currentMonth))} · SecurityOps al ${corte}` : 'Sin datos de SecurityOps';
@@ -127,8 +177,8 @@ export function SiioPestanaOperacion({ notas, ops, hoy = new Date() }: { notas: 
     {dias !== null && dias >= DIAS_EXTRACCION_VIEJA ? <div className="siio-aviso-mes" role="note"><p><strong>Las cifras de SecurityOps son del {corte}: tienen {dias} días.</strong> La extracción diaria no ha corrido; mientras tanto, lo de las preguntas 3, 4 y 5 puede haber cambiado · <strong>Innovación</strong>.</p></div> : null}
 
     <section className="siio-panel" aria-label="¿Estamos prestando el servicio que cobramos?">
-      <Encabezado pregunta="¿Estamos prestando el servicio que cobramos?" periodo="Sin fuente todavía" tono="confirmar" />
-      <p className="siio-nota">Hace falta saber, por cliente, cuántas horas se prestaron contra las que se cobran. Avancys todavía no programa turnos y la Programación del SIIO no se usa. <strong>Gerencia</strong> está consiguiendo la fuente.</p>
+      <Encabezado pregunta="¿Estamos prestando el servicio que cobramos?" periodo={mesCerrado ? `${mayuscula(nombreMes(mesCerrado))} · Avancys` : 'Avancys'} />
+      <HorasPrestadasPorCiudad mes={mesCerrado} />
     </section>
 
     <section className="siio-panel" aria-label="¿Cuánto nos descuentan por servicio no prestado?">
@@ -154,7 +204,7 @@ export function SiioPestanaOperacion({ notas, ops, hoy = new Date() }: { notas: 
     <section className="siio-panel" aria-label="¿Dónde no estamos midiendo?">
       <Encabezado pregunta="¿Dónde no estamos midiendo?" periodo="A hoy" />
       <ul className="siio-lista">
-        <li><strong>Horas prestadas contra cobradas:</strong> sin fuente en ninguna regional (pregunta 1).</li>
+        <li><strong>Horas prestadas contra cobradas, por cliente:</strong> se miden por ciudad (pregunta 1); por cliente no, porque Avancys no liga cada guarda a un cliente · <strong>Operaciones · Programación</strong>.</li>
         {ops ? <li><strong>Cumplimiento en SecurityOps:</strong> {enUso.length ? `se mide en ${enUso.map(r => regionalName(r.regional)).join(', ')}` : 'todavía no se mide en ninguna regional'}{ciegas.length ? `; ${cuenta(ciegas.reduce((s, r) => s + r.puestos, 0))} puestos en ${ciegas.length} ${ciegas.length === 1 ? 'regional sigue' : 'regionales siguen'} sin cifras (${ciegas.map(r => regionalName(r.regional)).join(', ')})` : ''} · <strong>Operaciones</strong>.</li> : null}
         <li><strong>Motivo de las notas crédito:</strong> las que no lo traen escrito no se pueden separar entre servicio no prestado y otros ajustes · <strong>Facturación</strong>.</li>
       </ul>

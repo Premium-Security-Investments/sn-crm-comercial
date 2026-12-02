@@ -109,6 +109,7 @@ import { resolverParaLector } from '../catalogo-fuentes.js';
 import { crearLectorAvancys } from '../avancys-odoo-lectura.js';
 import { medirAccesoAvancys, medirPygPorCliente, medirRentabilidadAproximada } from '../avancys-acceso.js';
 import { claveDeNomina, medirNominaPorArea } from '../avancys-nomina-area.js';
+import { claveDeHorasPrestadas, medirHorasPrestadas } from '../avancys-horas-prestadas.js';
 import { torreAvancys } from '../avancys-torre.js';
 import { veTodaLaCarteraComercial } from '../access-control.js';
 
@@ -5116,6 +5117,25 @@ app.get('/api/siio/avancys/nomina-por-area', async (req, res) => {
     }
     const datos = await medirNominaPorArea({ mes });
     await guardarTorre(requireDb(), claveDeNomina(mes), datos);
+    res.json(datos);
+  } catch (error) { sendError(res, error, error?.status || 500); }
+});
+
+// Pregunta 1 de Operación: horas facturadas frente a horas pagadas en nómina, por ciudad (Juan, 2026-12-02). Tarda
+// ≈70 s en vivo: la pantalla muestra primero lo guardado, como la rentabilidad.
+app.get('/api/siio/avancys/horas-prestadas', async (req, res) => {
+  try {
+    const { profile: currentProfile } = await getAuthContext(req);
+    requireModuleAction(currentProfile, 'siio');
+    res.set('Cache-Control', 'private, no-store');
+    const mes = String(req.query.mes || '').trim();
+    if (!claveDeHorasPrestadas(mes)) return res.status(400).json({ error: 'Debe indicar el mes en formato AAAA-MM.' });
+    if (req.query.guardada === '1') {
+      const guardado = await leerGuardado(requireDb(), claveDeHorasPrestadas(mes));
+      if (guardado) return res.json(guardado);
+    }
+    const datos = await medirHorasPrestadas({ mes });
+    await guardarTorre(requireDb(), claveDeHorasPrestadas(mes), datos);
     res.json(datos);
   } catch (error) { sendError(res, error, error?.status || 500); }
 });

@@ -118,7 +118,7 @@ export function SiioExecutiveView({ payload, routeState, onNavigate, fuentesExtr
     </section> : null}
     {pestana === 'cartera' ? <section className="siio-pantalla" role="tabpanel" aria-label="Cartera"><SiioPestanaCartera t={torre} /></section> : null}
     {/* Operación (Juan, 2026-11-17): el cumplimiento del servicio tiene su pestaña; antes era un bloque en Clientes. */}
-    {pestana === 'operacion' ? <section className="siio-pantalla" role="tabpanel" aria-label="Operación"><SiioPestanaOperacion notas={torre.torre?.notas_credito} ops={operations} /></section> : null}
+    {pestana === 'operacion' ? <section className="siio-pantalla" role="tabpanel" aria-label="Operación"><SiioPestanaOperacion notas={torre.torre?.notas_credito} ops={operations} mesCerrado={torre.torre?.mes_cerrado || null} /></section> : null}
     {pestana === 'comercial' ? <section className="siio-pantalla" role="tabpanel" aria-label="Comercial y licitaciones">
       {followupDraft && followupDraft.origin_type !== 'recomendacion_ia' ? <FollowupComposer key={followupDraft.origin_ref || followupDraft.title} draft={followupDraft} onCancel={() => setFollowupDraft(null)} onSaved={() => { setFollowupDraft(null); void followups.reload(); }} /> : null}
       <SiioPestanaComercial summary={commercial} state={commercialState} semana={estaSemana} followups={attentionFollowups} today={today}

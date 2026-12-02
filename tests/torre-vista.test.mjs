@@ -43,7 +43,7 @@ test('la portada: lo de hoy en tarjetas, la proyección no se presenta como resu
   const vista = read('src/siio/SiioExecutiveView.tsx');
   // El cumplimiento del servicio salió de Clientes a su pestaña Operación (17-nov).
   assert.doesNotMatch(vista, /aria-label="Cumplimiento del servicio"/);
-  assert.match(vista, /<SiioPestanaOperacion notas=\{torre\.torre\?\.notas_credito\} ops=\{operations\} \/>/);
+  assert.match(vista, /<SiioPestanaOperacion notas=\{torre\.torre\?\.notas_credito\} ops=\{operations\} mesCerrado=\{torre\.torre\?\.mes_cerrado \|\| null\} \/>/);
   assert.doesNotMatch(vista, /title="Operaciones · detalle"/);
   assert.match(torre, /aria-label="Cuánto deja cada cliente"[\s\S]*<select value=\{mesClientes\}/);
   // El selector general ya no pide clientes de un mes abierto.
@@ -315,7 +315,10 @@ test('operación (Juan, 17-nov): cinco preguntas; la 1 reservada sin inventar y 
   const preguntas = ['¿Estamos prestando el servicio que cobramos?', '¿Cuánto nos descuentan por servicio no prestado?', '¿Qué falló?', '¿La atención técnica está al día?', '¿Dónde no estamos midiendo?'];
   const pos = preguntas.map(p => op.indexOf(`pregunta="${p}"`));
   assert.ok(pos.every((p, i) => p > 0 && (i === 0 || p > pos[i - 1])), 'las cinco, en orden');
-  assert.match(op, /periodo="Sin fuente todavía"/);
+  // La 1 ya tiene fuente (2026-12-02): horas facturadas frente a pagadas en nómina, por ciudad, desde Avancys.
+  assert.match(op, /<HorasPrestadasPorCiudad mes=\{mesCerrado\} \/>/);
+  assert.match(op, /conGuardado<HorasPrestadas>\(`\/api\/siio\/avancys\/horas-prestadas\?mes=/);
+  assert.match(op, /export const UMBRAL_HORAS = 0\.1;/);
   assert.doesNotMatch(op, /programacion_horas|siio_programacion/, 'la Programación del SIIO no se usa');
   assert.match(op, /export const DIAS_EXTRACCION_VIEJA = 2;/);
   const { motivoDeNotaCredito } = await import('../avancys-torre.js');
