@@ -3,7 +3,7 @@
 // y los supuestos llegan de la base (GET /api/siio/cotizador-modelos), nunca del código.
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../apiClient';
-import { calcularModelo, modoDeZona, type ModoZona, type SupuestosModelo, type TiendaModelo, type Nivel } from './modelo-hibrido.js';
+import { calcularModelo, esTiendaXRiesgo, modoDeZona, type ModoZona, type SupuestosModelo, type TiendaModelo, type Nivel } from './modelo-hibrido.js';
 
 const MODOS: { valor: ModoZona; etiqueta: string }[] = [
   { valor: 'modelo', etiqueta: 'Nuevo Modelo' },
@@ -104,6 +104,20 @@ export function CotizadorModelos() {
   if (!datos.disponible || !datos.tiendas.length) return <div className="notice">Todavía no hay datos de clientes cargados para el cotizador.</div>;
 
   const t = r.total;
+  const porTienda = esTiendaXRiesgo(s);
+  // Lo que cuestan las unidades enteras que salen a la calle frente a lo que se cobra por tienda (solo Tienda X Riesgo).
+  const reaccionEnCalle = t.unidades * s.precioUnidad;
+  const reaccionTienda = (n: Nivel, v: number) => setS(prev => ({ ...prev, reaccionPorTienda: { ...(prev.reaccionPorTienda || {}), [n]: v } }));
+  // Lleva la reacción de A, B y C al precio que da el margen objetivo (la analítica y el guarda no se tocan).
+  const aplicarObjetivo = () => {
+    const fijada: Partial<Record<Nivel, number>> = {};
+    for (const f of r.porTipo) {
+      if (f.codigo === 'actual' || f.precioObjetivo === null) continue;
+      fijada[f.codigo] = Math.max(0, Math.round((f.precioObjetivo - f.guarda - f.analitica) * 100) / 100);
+    }
+    cambiar({ reaccionPorTienda: fijada });
+  };
+  const totalTipos = r.porTipo.reduce((a, f) => ({ tiendas: a.tiendas + f.tiendas, subtotal: a.subtotal + f.subtotal, hoy: a.hoy + f.hoy }), { tiendas: 0, subtotal: 0, hoy: 0 });
   // Personas, no puestos ni turnos (Juan, 2-dic): guardas + supervisores o unidades de reacción + operadores de central.
   const incluidas = r.zonas.filter(z => z.incluida);
   const reaccionDe = (z: typeof incluidas[number]) => (z.enModelo ? z.unidades * s.personasPorTurno : 0);
@@ -120,7 +134,7 @@ export function CotizadorModelos() {
   const zonasOrdenadas = [...r.zonas].sort((a, b) => peso(b.modo) - peso(a.modo) || b.valor - a.valor);
   return <div className={`cm ${vistaCliente ? 'cm-vista-cliente' : ''}`}>
     <div className="cm-barra">
-      <div><strong>Modelo híbrido · {datos.cliente}</strong><small>Datos al {datos.corte} · millones de pesos al mes, antes de IVA</small></div>
+      <div><strong>{porTienda ? 'Tienda X Riesgo' : 'Modelo híbrido'} · {datos.cliente}</strong><small>Datos al {datos.corte} · millones de pesos al mes, antes de IVA</small></div>
       <div className="cm-acciones">
         {datos.escenarios.length > 0 && <select aria-label="Abrir escenario" defaultValue="" onChange={e => abrir(e.target.value)}><option value="" disabled>Abrir escenario…</option>{datos.escenarios.map(e => <option key={e.id} value={e.id}>{e.name}{e.is_baseline ? ' (base)' : ''}</option>)}</select>}
         <div className="cm-seg" role="group" aria-label="Vista"><button type="button" className={!vistaCliente ? 'on' : ''} onClick={() => setVistaCliente(false)}>Vista interna</button><button type="button" className={vistaCliente ? 'on' : ''} onClick={() => setVistaCliente(true)}>Vista cliente</button></div>
@@ -139,10 +153,19 @@ export function CotizadorModelos() {
           </div>)}
         </section>
         <section className="cm-hoja"><h2>Precios al cliente</h2>
+          <label>Cálculo</label>
+          <div className="cm-seg" role="group" aria-label="Cálculo"><button type="button" className={!porTienda ? 'on' : ''} onClick={() => cambiar({ calculo: 'base' })}>Modelo base</button><button type="button" className={porTienda ? 'on' : ''} onClick={() => cambiar({ calculo: 'tienda_x_riesgo' })}>Tienda X Riesgo</button></div>
           <label>Unidad de reacción (turno de 12 h)</label><Numero valor={s.precioUnidad} paso={0.5} sufijo="$ M al mes" onChange={n => cambiar({ precioUnidad: n })} />
           <label>Opción de analítica</label>
           <div className="cm-ops">{OPCIONES.map(o => <button type="button" key={o.codigo} className={o.codigo === opcion ? 'on' : ''} onClick={() => setOpcion(o.codigo)}>{o.codigo}</button>)}</div>
           <label>Analítica por tienda (opción {opcion})</label><Numero valor={precioOpcion(opcion)} paso={0.25} sufijo="$ M al mes" onChange={n => cambiarPrecioOpcion(opcion, n)} />
+          {porTienda && <>
+            <label>Reacción por tienda (A / B / C)</label>
+            <span className="cm-par cm-trio">{(['A', 'B', 'C'] as Nivel[]).map(n => <Numero key={n} valor={Math.round(r.reaccionPorTienda[n] * 100) / 100} paso={0.05} onChange={v => reaccionTienda(n, v)} />)}</span>
+            <div className="cm-interna"><label>Margen objetivo por tienda <span className="cm-insignia">INTERNO</span></label><Numero valor={Math.round((s.margenObjetivo ?? 0) * 1000) / 10} paso={1} sufijo="%" onChange={n => cambiar({ margenObjetivo: n / 100 })} />
+              {(s.margenObjetivo ?? 0) > 0 && <button type="button" className="cm-link" onClick={aplicarObjetivo}>Llevar la reacción a ese margen</button>}</div>
+            <small className="cm-nota">Sale de la unidad y la cobertura (precio ÷ tiendas por unidad, día + noche). Si se cambia a mano queda fija.{s.reaccionPorTienda && Object.keys(s.reaccionPorTienda).length > 0 && <> <button type="button" className="cm-link" onClick={() => cambiar({ reaccionPorTienda: {} })}>Volver a calcularla</button></>}</small>
+          </>}
           {opcion === 'E' && <>
             <label>Opción E: parte de la merma evitada</label><Numero valor={Math.round(s.opcionE.parteMerma * 100)} sufijo="%" onChange={n => cambiar({ opcionE: { ...s.opcionE, parteMerma: n / 100 } })} /></>}
         </section>
@@ -174,6 +197,14 @@ export function CotizadorModelos() {
           <div className="cm-k"><small>Personas en la operación</small><b>{entero(personas.hoy)} → {entero(personas.modelo)}</b><span>guardas {entero(t.puestos)} → {entero(t.guardasModelo)} · reacción {entero(personas.supervisoresHoy)} → {entero(personas.reaccion)}{personas.centralHoy || personas.centralModelo ? ` · central ${entero(personas.centralHoy)} → ${entero(personas.centralModelo)}` : ''}</span></div>
           <div className="cm-k"><small>Unidades de reacción</small><b>{entero(t.unidades)} turnos</b><span>de 12 h ({entero(t.unidadesDia)} de día · {entero(t.unidadesNoche)} de noche) · {entero(personas.reaccion)} personas</span></div>
         </div>
+        {porTienda && <section className="cm-hoja cm-por-tipo"><h2>Precio por tipo de tienda<small>$ millones al mes por tienda, antes de IVA · analítica opción {opcion}</small></h2>
+          <div className="cm-tabla"><table><thead><tr><th>Tipo de tienda</th><th>Tiendas</th><th>Guarda</th><th>Reacción</th><th>Analítica</th><th>Precio por tienda</th><th>Hoy por tienda</th><th>Subtotal al mes</th><th className="cm-solo-interna">Costo por tienda</th><th className="cm-solo-interna">Margen</th>{(s.margenObjetivo ?? 0) > 0 && <th className="cm-solo-interna">Precio para {Math.round((s.margenObjetivo ?? 0) * 100)} %</th>}</tr></thead>
+            <tbody>{r.porTipo.map(f => <tr key={f.codigo}><td>{f.etiqueta}</td><td>{entero(f.tiendas)}</td><td>{f.guarda ? `$${num2(f.guarda)}` : '—'}</td><td>{f.reaccion ? `$${num2(f.reaccion)}` : '—'}</td><td>${num2(f.analitica)}</td><td><b>${num2(f.precio)}</b></td><td>${num2(f.hoyPorTienda)}</td><td>{pesos(f.subtotal)}</td><td className="cm-solo-interna">${num2(f.costo)}</td><td className={`cm-solo-interna ${f.margen < 0 ? 'cm-mal' : ''}`}>${num2(f.margen)} ({Math.round(f.margenPct * 100)} %)</td>{(s.margenObjetivo ?? 0) > 0 && <td className="cm-solo-interna">{f.precioObjetivo === null ? '—' : `$${num2(f.precioObjetivo)}`}</td>}</tr>)}</tbody>
+            <tfoot><tr><td>Total</td><td>{entero(totalTipos.tiendas)}</td><td colSpan={4}></td><td>{pesos(totalTipos.hoy)} hoy</td><td>{pesos(totalTipos.subtotal)}</td><td className="cm-solo-interna" colSpan={(s.margenObjetivo ?? 0) > 0 ? 3 : 2}></td></tr></tfoot>
+          </table></div>
+          <small className="cm-nota">Guarda: promedio por tienda de ese tipo (en A, con el guarda nuevo de las que no lo tienen). «Como están»: cada tienda sigue con su guarda actual y suma la analítica.</small>
+          <small className="cm-nota cm-solo-interna">Interno: se cobran {pesos(t.valorUnidades)} de reacción y salen a la calle {entero(t.unidades)} unidades enteras ({pesos(reaccionEnCalle)} a precio de unidad): {reaccionEnCalle - t.valorUnidades > 0.5 ? `${pesos(reaccionEnCalle - t.valorUnidades)} al mes los absorbe el margen.` : 'cuadra.'} Costo por tienda: guarda con el margen de su ciudad, reacción a costo de la unidad y analítica; la central no se reparte por tienda.</small>
+        </section>}
         <section className="cm-hoja"><h2>Hoy frente al modelo, por ciudad<small>Valores antes de IVA</small></h2>
           <div className="cm-tabla"><table><thead>
             <tr className="cm-grupo"><th></th><th colSpan={5}>Cantidades</th><th colSpan={5}>$ millones al mes</th></tr>
@@ -220,6 +251,7 @@ export function CotizadorModelos() {
 }
 
 const lista = (xs: string[]) => (xs.length ? xs.join(', ') : 'ninguna');
+const num2 = (n: number) => num(Math.round(n * 100) / 100);
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace('.', ','));
 
 /** «Qué compone este escenario»: se arma con los valores del escenario, así siempre coincide con los números. */
@@ -237,6 +269,11 @@ function DescripcionEscenario({ nombre, corte, s, r, opcion, precioAnalitica }: 
         <li><b>Guarda y analítica:</b> {lista(porModo('guarda_analitica'))}</li>
         <li><b>Modelo Actual:</b> {lista(porModo('fuera'))}</li>
       </ul></div>
+      {esTiendaXRiesgo(s) && <div><h3>Tienda X Riesgo</h3><ul>
+        <li>Precio por tienda según su tipo: analítica + guarda si tiene + reacción si tiene</li>
+        <li>Reacción por tienda: A ${num2(r.reaccionPorTienda.A)} M · B ${num2(r.reaccionPorTienda.B)} M · C ${num2(r.reaccionPorTienda.C)} M</li>
+        {r.porTipo.map(f => <li key={f.codigo}>{f.etiqueta}: ${num2(f.precio)} M por tienda × {f.tiendas}</li>)}
+      </ul></div>}
       <div><h3>Unidades de reacción</h3><ul>
         <li>{t.unidades} turnos de 12 h ({t.unidadesDia} de día, {t.unidadesNoche} de noche) · {entero(t.unidades * s.personasPorTurno)} supervisores en moto</li>
         <li>Precio al cliente: ${num(s.precioUnidad)} M por turno</li>

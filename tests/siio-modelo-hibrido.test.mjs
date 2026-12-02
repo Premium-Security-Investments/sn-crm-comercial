@@ -123,3 +123,52 @@ test('los escenarios viejos con enModelo siguen funcionando', () => {
   assert.equal(r.zonas.find(z => z.zona === 'Norte').modo, 'modelo');
   assert.equal(r.zonas.find(z => z.zona === 'Sur').modo, 'fuera');
 });
+
+test('Tienda X Riesgo: precio por tienda = guarda si tiene + reacción si tiene + analítica, y suma el total', () => {
+  const zonas = { ...supuestos.zonas, Sur: { modo: 'guarda_analitica', margen: 0.25, supervisoresHoy: 0.5 } };
+  const base = calcularModelo(tiendas, { ...supuestos, zonas });
+  const r = calcularModelo(tiendas, { ...supuestos, zonas, calculo: 'tienda_x_riesgo' });
+  // Reacción por tienda: A 15/10 + 15/10, B 15/5 + 15/10, C 15/10 + 15/20.
+  assert.deepEqual(r.reaccionPorTienda, { A: 3, B: 4.5, C: 2.25 });
+  const norte = r.zonas.find(z => z.zona === 'Norte');
+  assert.equal(norte.valorUnidades, 5 * 3 + 10 * 4.5 + 10 * 2.25);
+  // Las unidades que salen a la calle y su costo no cambian.
+  assert.equal(norte.unidades, 6);
+  assert.equal(norte.personasUnidades, 12);
+  assert.equal(norte.costoModelo, base.zonas.find(z => z.zona === 'Norte').costoModelo);
+  const [a, b, c, actual] = r.porTipo;
+  assert.equal(a.codigo, 'A');
+  assert.ok(Math.abs(a.guarda - 39 / 5) < 1e-9);
+  assert.ok(Math.abs(a.precio - (39 / 5 + 3 + 2)) < 1e-9);
+  assert.equal(a.hoy, 32);
+  assert.deepEqual([b.guarda, b.reaccion, b.precio, b.hoy], [0, 4.5, 6.5, 70]);
+  assert.deepEqual([c.precio, c.hoy], [4.25, 60]);
+  assert.equal(actual.codigo, 'actual');
+  assert.deepEqual([actual.tiendas, actual.guarda, actual.reaccion, actual.precio], [6, 5, 0, 7]);
+  // La suma de precio × tiendas es lo que paga el cliente.
+  const sumaTipos = r.porTipo.reduce((acc, f) => acc + f.subtotal, 0);
+  assert.ok(Math.abs(sumaTipos - r.total.totalModelo) < 1e-9);
+});
+
+test('Tienda X Riesgo: la reacción por tienda se puede fijar por nivel', () => {
+  const r = calcularModelo(tiendas, { ...supuestos, calculo: 'tienda_x_riesgo', reaccionPorTienda: { B: 5, C: null } });
+  assert.deepEqual(r.reaccionPorTienda, { A: 3, B: 5, C: 2.25 });
+  assert.equal(r.zonas.find(z => z.zona === 'Norte').valorUnidades, 15 + 50 + 22.5);
+  // Sin el cálculo, el escenario base sigue cobrando unidades enteras.
+  assert.equal(calcularModelo(tiendas, { ...supuestos, reaccionPorTienda: { B: 5 } }).zonas.find(z => z.zona === 'Norte').valorUnidades, 90);
+});
+
+test('Tienda X Riesgo: costo y margen por tipo de tienda, y precio para un margen objetivo', () => {
+  const zonas = { ...supuestos.zonas, Sur: { modo: 'guarda_analitica', margen: 0.25, supervisoresHoy: 0.5 } };
+  const r = calcularModelo(tiendas, { ...supuestos, zonas, calculo: 'tienda_x_riesgo', margenObjetivo: 0.3 });
+  const [a, b, , actual] = r.porTipo;
+  const cerca = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, `${x} ≠ ${y}`);
+  // A: guarda a costo (margen de Norte 20 %) + unidad (2 × 6) × (1/10 + 1/10) + analítica 0,5.
+  cerca(a.costo, (39 * 0.8) / 5 + 12 * 0.2 + 0.5);
+  cerca(a.margen, a.precio - a.costo);
+  cerca(b.costo, 12 * (1 / 5 + 1 / 10) + 0.5);
+  cerca(b.precioObjetivo, b.costo / 0.7);
+  cerca(actual.costo, 5 * 0.75 + 0.5);
+  // Sin margen objetivo no hay precio sugerido.
+  assert.equal(calcularModelo(tiendas, supuestos).porTipo[0].precioObjetivo, null);
+});
