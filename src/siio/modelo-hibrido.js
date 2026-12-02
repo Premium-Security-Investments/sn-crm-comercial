@@ -20,6 +20,33 @@ export const NIVELES = Object.freeze(['A', 'B', 'C']);
 //   · modelo: modelo híbrido completo (guarda solo en A, unidades de reacción y analítica).
 export const MODOS_ZONA = Object.freeze(['fuera', 'guarda_analitica', 'modelo']);
 
+// Cálculo del escenario (Juan, 2-dic-2026):
+//   · base: la reacción se cobra por unidades enteras de cada ciudad (unidades × precio de la unidad);
+//   · tienda_x_riesgo: «Tienda X Riesgo», el cliente paga un precio por tienda según su tipo (A, B, C o como están):
+//     analítica + guarda si tiene + reacción si tiene. La reacción de una tienda es su parte de la unidad en cada turno
+//     (precio ÷ tiendas por unidad, de día y de noche), salvo que el escenario fije otro valor por nivel. Las unidades
+//     que salen a la calle (y su costo) siguen siendo las enteras de cada ciudad.
+export const CALCULOS = Object.freeze(['base', 'tienda_x_riesgo']);
+export const esTiendaXRiesgo = (supuestos = {}) => supuestos?.calculo === 'tienda_x_riesgo';
+
+/** Reacción que paga una tienda de cada nivel en Tienda X Riesgo (millones al mes). */
+export function reaccionPorTienda(supuestos = {}) {
+  const precio = numero(supuestos.precioUnidad);
+  const fijada = supuestos.reaccionPorTienda || {};
+  const salida = {};
+  for (const nivel of NIVELES) {
+    const propia = fijada[nivel];
+    if (propia !== undefined && propia !== null && propia !== '' && Number.isFinite(Number(propia))) {
+      salida[nivel] = Math.max(0, Number(propia));
+      continue;
+    }
+    const dia = positivo(supuestos.proporciones?.[nivel]?.dia);
+    const noche = positivo(supuestos.proporciones?.[nivel]?.noche);
+    salida[nivel] = (dia ? precio / dia : 0) + (noche ? precio / noche : 0);
+  }
+  return salida;
+}
+
 /** Modo de una zona; los escenarios guardados antes de los modos traen `enModelo` (true = modelo). */
 export function modoDeZona(c = {}) {
   if (MODOS_ZONA.includes(c.modo)) return c.modo;
@@ -95,6 +122,8 @@ export function calcularModelo(tiendas, supuestos = {}) {
   const costoPersona = numero(supuestos.costoPersona);
   const costoAnalitica = numero(supuestos.costoAnalitica);
   const valorGuardaNuevo = numero(supuestos.valorGuardaNuevo);
+  const porTienda = esTiendaXRiesgo(supuestos);
+  const reaccion = reaccionPorTienda(supuestos);
 
   const zonas = zonasBase.map(z => {
     const c = conf[z.zona] || {};
@@ -108,7 +137,9 @@ export function calcularModelo(tiendas, supuestos = {}) {
     const unidades = (dia ?? 0) + (noche ?? 0);
     const guardasModelo = enModelo ? z.puestosA + z.tiendasASinGuarda : z.puestos;
     const valorGuardasModelo = enModelo ? z.valorA + z.tiendasASinGuarda * valorGuardaNuevo : z.valor;
-    const valorUnidades = unidades * precioUnidad;
+    const valorUnidades = !enModelo ? 0
+      : porTienda ? NIVELES.reduce((acc, nivel) => acc + z[nivel] * reaccion[nivel], 0)
+        : unidades * precioUnidad;
     const valorAnalitica = conAnalitica ? z.tiendas * analitica : 0;
     const personalModelo = valorGuardasModelo + valorUnidades;
     const totalModelo = personalModelo + valorAnalitica;
@@ -174,9 +205,55 @@ export function calcularModelo(tiendas, supuestos = {}) {
     return { reduccion, evitada, ahorroModelo: -total.frenteAHoy, beneficio: evitada - total.frenteAHoy };
   });
 
+  // Precio por tipo de tienda (Tienda X Riesgo). Se arma siempre; la pantalla lo muestra en ese cálculo. El guarda es el
+  // promedio de lo que pagan hoy las tiendas de ese tipo que lo conservan (más el guarda nuevo de las A sin guarda).
+  // Costo por tienda (interno): guarda con el margen de su ciudad, la parte de la unidad de reacción a costo (sin el
+  // redondeo de unidades enteras) y la analítica. La central de monitoreo no se reparte por tienda.
+  // Margen objetivo: el precio por tienda que da ese margen sobre el costo (costo ÷ (1 − margen)).
+  const enModeloZonas = zonas.filter(z => z.enModelo);
+  const conGuarda = zonas.filter(z => z.modo === 'guarda_analitica');
+  const objetivo = numero(supuestos.margenObjetivo);
+  const costoGuardas = lista => lista.reduce((acc, z) => acc + z.valorGuardasModelo * (1 - z.margen), 0);
+  const costoReaccion = {};
+  for (const nivel of NIVELES) {
+    const dia = positivo(supuestos.proporciones?.[nivel]?.dia);
+    const noche = positivo(supuestos.proporciones?.[nivel]?.noche);
+    costoReaccion[nivel] = personasPorTurno * costoPersona * ((dia ? 1 / dia : 0) + (noche ? 1 / noche : 0));
+  }
+  const fila = (codigo, etiqueta, tiendasTipo, valorHoy, guardaTotal, reaccionTienda, costoGuardaTotal, costoReaccionTienda) => {
+    const guarda = tiendasTipo ? guardaTotal / tiendasTipo : 0;
+    const precio = guarda + reaccionTienda + analitica;
+    const costo = (tiendasTipo ? costoGuardaTotal / tiendasTipo : 0) + costoReaccionTienda + costoAnalitica;
+    const margen = precio - costo;
+    const precioObjetivo = objetivo > 0 && objetivo < 1 ? costo / (1 - objetivo) : null;
+    return {
+      codigo, etiqueta, tiendas: tiendasTipo, guarda, reaccion: reaccionTienda, analitica, precio, subtotal: precio * tiendasTipo,
+      hoy: valorHoy, hoyPorTienda: tiendasTipo ? valorHoy / tiendasTipo : 0,
+      costo, margen, margenPct: precio ? margen / precio : 0, precioObjetivo,
+    };
+  };
+  // Lo que pagan hoy las tiendas de cada nivel en las ciudades del modelo.
+  const hoyPorNivel = { A: 0, B: 0, C: 0 };
+  const zonasModelo = new Set(enModeloZonas.map(z => z.zona));
+  for (const t of tiendas) {
+    if (!zonasModelo.has(String(t?.zona || '').trim())) continue;
+    hoyPorNivel[NIVELES.includes(t.nivel) ? t.nivel : 'C'] += numero(t.valor);
+  }
+  const ETIQUETAS = { A: 'Riesgo alto (A)', B: 'Riesgo medio (B)', C: 'Riesgo bajo (C)' };
+  const porTipo = [];
+  for (const nivel of NIVELES) {
+    const n = suma(enModeloZonas, nivel);
+    if (!n) continue;
+    const guardas = nivel === 'A' ? suma(enModeloZonas, 'valorGuardasModelo') : 0;
+    const costoGuardasNivel = nivel === 'A' ? costoGuardas(enModeloZonas) : 0;
+    porTipo.push(fila(nivel, ETIQUETAS[nivel], n, hoyPorNivel[nivel], guardas, reaccion[nivel], costoGuardasNivel, costoReaccion[nivel]));
+  }
+  const nActual = suma(conGuarda, 'tiendas');
+  if (nActual) porTipo.push(fila('actual', 'Como están (guarda + analítica)', nActual, suma(conGuarda, 'valor'), suma(conGuarda, 'valorGuardasModelo'), 0, costoGuardas(conGuarda), 0));
+
   const costoUnidad = personasPorTurno * costoPersona;
   return {
-    zonas, total, opciones, escenariosMerma,
+    zonas, total, porTipo, reaccionPorTienda: reaccion, opciones, escenariosMerma,
     unidad: { costo: costoUnidad, precio: precioUnidad, margenPct: precioUnidad ? 1 - costoUnidad / precioUnidad : 0, pierde: costoUnidad >= precioUnidad },
   };
 }
