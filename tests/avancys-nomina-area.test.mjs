@@ -51,3 +51,30 @@ test('clave guardada por mes', () => {
   assert.equal(claveDeNomina('2026-10'), 'nomina:2026-10');
   assert.equal(claveDeNomina('x'), null);
 });
+
+test('nómina liquidada: la segunda quincena trae el mes; la primera es anticipo; vacaciones sin «total devengado»', async () => {
+  const { totalesDeNomina, unirLiquidado } = await import('../avancys-nomina-area.js');
+  assert.deepEqual(totalesDeNomina({ 'NETO A PAGAR': 700 }, 'NOMINA'), { devengado: 0, deducciones: 0, neto: 700 });
+  assert.deepEqual(totalesDeNomina({ 'TOTAL DEVENGADO': 2000, 'TOTAL DEDUCCIONES': 160, 'NETO A PAGAR': 1140 }, 'NOMINA'), { devengado: 2000, deducciones: 160, neto: 1140 });
+  assert.deepEqual(totalesDeNomina({ 'NETO A PAGAR': 900, 'TOTAL DEDUCCIONES': 80 }, 'VACACIONES'), { devengado: 980, deducciones: 80, neto: 900 });
+  assert.deepEqual(totalesDeNomina({ 'TOTAL DEVENGADO': 500, 'TOTAL DEDUCCIONES': 50, 'NETO A PAGAR LIQUIDACION': 600 }, 'LIQUIDACION DE CONTRATO'), { devengado: 500, deducciones: 50, neto: 600 });
+  const base = { areas: [{ area: 'VIGILANCIA', personas: 2, costo: 10, costo_por_persona: 5 }], total: { personas: 2, costo: 10 }, sin_empleado: { costo: 0, terceros: 0 } };
+  const r = unirLiquidado(base, new Map([['VIGILANCIA', { devengado: 8, deducciones: 1, neto: 7, personas_pagadas: 2 }], ['GERENCIA', { devengado: 3, deducciones: 0, neto: 3, personas_pagadas: 1 }]]));
+  assert.equal(r.liquidado, true);
+  assert.deepEqual(r.areas.map(a => [a.area, a.devengado, a.costo]), [['VIGILANCIA', 8, 10], ['GERENCIA', 3, 0]]);
+  assert.deepEqual([r.total.devengado, r.total.deducciones, r.total.neto, r.total.costo], [11, 1, 10, 10]);
+  assert.equal(unirLiquidado(base, null), base);
+});
+
+test('sin permiso de lectura de la nómina liquidada, la tabla sigue con el costo y lo dice', async () => {
+  const ejecutar = async (modelo) => {
+    if (modelo === 'account.move.line') return [{ partner_id: [1, 'A'], balance: 5 }];
+    if (modelo === 'hr.employee') return [{ address_home_id: [1, 'A'], department_id: [9, 'VIGILANCIA'] }];
+    if (modelo === 'hr.payslip') throw new Error("odoo.exceptions.AccessError: You are not allowed to access 'Nómina'");
+    return [];
+  };
+  const r = await nominaPorArea(ejecutar, { mes: '2026-10' });
+  assert.equal(r.liquidado, false);
+  assert.equal(r.motivo_liquidado, 'sin_permiso');
+  assert.equal(r.total.costo, 5);
+});
