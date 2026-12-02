@@ -155,8 +155,8 @@ export function CotizadorModelos() {
           <small className="cm-nota">Escenario, no compromiso.</small>
         </section>
         <section className="cm-hoja cm-interna"><h2>Costos nuestros <span className="cm-insignia">INTERNO</span></h2>
-          <label>Personas por turno de 12 h</label><Numero valor={s.personasPorTurno} paso={0.1} onChange={n => cambiar({ personasPorTurno: n })} />
-          <label>Costo por persona</label><Numero valor={s.costoPersona} paso={0.1} sufijo="$ M al mes" onChange={n => cambiar({ costoPersona: n })} />
+          <label>Supervisores por turno de 12 h (unidad de reacción)</label><Numero valor={s.personasPorTurno} paso={0.1} onChange={n => cambiar({ personasPorTurno: n })} />
+          <label>Costo por supervisor</label><Numero valor={s.costoPersona} paso={0.1} sufijo="$ M al mes" onChange={n => cambiar({ costoPersona: n })} />
           <label>Costo de la analítica por tienda</label><Numero valor={s.costoAnalitica} paso={0.1} sufijo="$ M al mes" onChange={n => cambiar({ costoAnalitica: n })} />
           <h3>Central de monitoreo</h3>
           <label>Puestos de operador 24 h hoy</label><Numero valor={central.puestosHoy} onChange={n => cambiarCentral({ puestosHoy: n })} />
@@ -234,7 +234,7 @@ function DescripcionEscenario({ nombre, corte, s, r, opcion, precioAnalitica }: 
       <dt>Modelo Actual</dt><dd>{lista(porModo('fuera'))}.</dd>
       <dt>Precios al cliente</dt><dd>Unidad de reacción (una persona en moto, turno de 12 h): ${num(s.precioUnidad)} M al mes. Analítica, opción {opcion}: ${num(precioAnalitica)} M por tienda al mes{opcion === 'E' ? `, más el ${Math.round(s.opcionE.parteMerma * 100)} % de la merma evitada` : ''}.</dd>
       <dt>Cobertura (tiendas por unidad, día / noche)</dt><dd>Nivel A (con guarda): {num(p.A.dia)} / {num(p.A.noche)} · Nivel B: {num(p.B.dia)} / {num(p.B.noche)} · Nivel C: {num(p.C.dia)} / {num(p.C.noche)}. Resultado: {r.total.unidades} unidades ({r.total.unidadesDia} de día, {r.total.unidadesNoche} de noche).</dd>
-      <dt>Costos nuestros</dt><dd>{num(s.personasPorTurno)} personas por turno de 12 h a ${num(s.costoPersona)} M por persona; analítica a ${num(s.costoAnalitica)} M por tienda; guarda nuevo en tienda A sin guarda: ${num(s.valorGuardaNuevo)} M.</dd>
+      <dt>Costos nuestros</dt><dd>{num(s.personasPorTurno)} supervisores por turno de 12 h a ${num(s.costoPersona)} M por supervisor; analítica a ${num(s.costoAnalitica)} M por tienda; guarda nuevo en tienda A sin guarda: ${num(s.valorGuardaNuevo)} M.</dd>
       <dt>Central de monitoreo</dt><dd>{central.puestosHoy || central.puestosModelo ? `${num(central.puestosHoy)} puestos de 24 h hoy → ${num(central.puestosModelo)} con el modelo, ${num(central.personasPorPuesto)} personas por puesto, $${num(central.costoPersona)} M por operador (ahorro de $${Math.round(r.total.ahorroCentral)} M al mes).` : 'No incluida.'}</dd>
       <dt>Merma</dt><dd>Escenario de reducción del {Math.round(s.reduccionMerma * 100)} % sobre la merma desconocida de las tiendas incluidas (no es compromiso).</dd>
     </dl>
