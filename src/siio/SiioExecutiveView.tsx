@@ -139,7 +139,7 @@ export function SiioExecutiveView({ payload, routeState, onNavigate, fuentesExtr
         forecast={commercial ? { abiertas: commercial.pipeline.open_count, sin_gestion: commercial.pipeline.stale_count, dias: commercial.pipeline.stale_days } : null} />
       <div className="siio-dos-col">
         <section className="siio-panel" aria-label="El Excel de Finanzas">
-          <h2>El Excel de Finanzas</h2>
+          <div className="siio-sub"><h2>¿Hasta qué mes manda el cierre de Finanzas?</h2><span className="siio-chip finanzas">{ultimoExcel ? `${formatPeriod(ultimoExcel)} · Excel` : 'Sin Excel publicado'}</span></div>
           <p className="siio-nota" style={{ marginTop: 4 }}>Fuente del cierre oficial de los meses anteriores a Avancys y de la provisión de ingresos. Último publicado: <strong>{formatPeriod(ultimoExcel)}</strong>.</p>
           {fuentesExtra}
           <details className="siio-plegado">

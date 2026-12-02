@@ -349,3 +349,14 @@ test('notas crédito por mes: clasifica, detecta la refacturación con redondeo 
   assert.deepEqual([oct.no_prestado.valor, oct.correccion.valor, oct.sin_motivo.valor], [3000000, 1000000500, 2000000]);
   assert.deepEqual(oct.clientes.map(c => [c.cliente, c.no_prestado, c.sin_motivo]), [['CLIENTE A', 3000000, 2000000]]);
 });
+
+test('reglas de la Portada en Parámetros y Fuentes (2026-12-02): la pregunta como título, el periodo y sin ámbar de prioridad', () => {
+  const fuentes = read('src/siio/SiioFuentesAlDia.tsx');
+  const vista = read('src/siio/SiioExecutiveView.tsx');
+  const parametros = read('src/siio/SiioParametros.tsx');
+  assert.match(fuentes, /<h2>¿Las fuentes están al día\?[\s\S]*?<span className="siio-chip vivo">A hoy<\/span>/);
+  assert.doesNotMatch(fuentes, /siio-plazo \$\{fila\.prioridad\}/, 'la prioridad media no se pinta en ámbar');
+  assert.match(vista, /<h2>¿Hasta qué mes manda el cierre de Finanzas\?<\/h2><span className="siio-chip finanzas">/);
+  assert.match(parametros, /<h2>¿Están al día los datos que Avancys no tiene\?<\/h2>/);
+  assert.match(parametros, /siio-chip confirmar">A hoy · \{sinConfirmar\} sin confirmar/);
+});
