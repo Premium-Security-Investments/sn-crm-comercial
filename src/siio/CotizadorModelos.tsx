@@ -134,7 +134,7 @@ export function CotizadorModelos() {
   const zonasOrdenadas = [...r.zonas].sort((a, b) => peso(b.modo) - peso(a.modo) || b.valor - a.valor);
   return <div className={`cm ${vistaCliente ? 'cm-vista-cliente' : ''}`}>
     <div className="cm-barra">
-      <div><strong>{porTienda ? 'Tienda X Riesgo' : 'Modelo híbrido'} · {datos.cliente}</strong><small>Datos al {datos.corte} · millones de pesos al mes, antes de IVA</small></div>
+      <div><strong>{porTienda ? 'Tienda X Riesgo' : 'Modelo híbrido'} · {datos.cliente}</strong><small>{nombreEscenario ? `${nombreEscenario} · ` : ''}{porTienda ? 'cálculo por tipo de tienda' : 'modelo base'} · datos al {datos.corte} · millones de pesos al mes, antes de IVA</small></div>
       <div className="cm-acciones">
         {datos.escenarios.length > 0 && <select aria-label="Abrir escenario" defaultValue="" onChange={e => abrir(e.target.value)}><option value="" disabled>Abrir escenario…</option>{datos.escenarios.map(e => <option key={e.id} value={e.id}>{e.name}{e.is_baseline ? ' (base)' : ''}</option>)}</select>}
         <div className="cm-seg" role="group" aria-label="Vista"><button type="button" className={!vistaCliente ? 'on' : ''} onClick={() => setVistaCliente(false)}>Vista interna</button><button type="button" className={vistaCliente ? 'on' : ''} onClick={() => setVistaCliente(true)}>Vista cliente</button></div>
@@ -153,18 +153,17 @@ export function CotizadorModelos() {
           </div>)}
         </section>
         <section className="cm-hoja"><h2>Precios al cliente</h2>
-          <label>Cálculo</label>
-          <div className="cm-seg" role="group" aria-label="Cálculo"><button type="button" className={!porTienda ? 'on' : ''} onClick={() => cambiar({ calculo: 'base' })}>Modelo base</button><button type="button" className={porTienda ? 'on' : ''} onClick={() => cambiar({ calculo: 'tienda_x_riesgo' })}>Tienda X Riesgo</button></div>
           <label>Unidad de reacción (turno de 12 h)</label><Numero valor={s.precioUnidad} paso={0.5} sufijo="$ M al mes" onChange={n => cambiar({ precioUnidad: n })} />
           <label>Opción de analítica</label>
           <div className="cm-ops">{OPCIONES.map(o => <button type="button" key={o.codigo} className={o.codigo === opcion ? 'on' : ''} onClick={() => setOpcion(o.codigo)}>{o.codigo}</button>)}</div>
           <label>Analítica por tienda (opción {opcion})</label><Numero valor={precioOpcion(opcion)} paso={0.25} sufijo="$ M al mes" onChange={n => cambiarPrecioOpcion(opcion, n)} />
           {porTienda && <>
-            <label>Reacción por tienda (A / B / C)</label>
-            <span className="cm-par cm-trio">{(['A', 'B', 'C'] as Nivel[]).map(n => <Numero key={n} valor={Math.round(r.reaccionPorTienda[n] * 100) / 100} paso={0.05} onChange={v => reaccionTienda(n, v)} />)}</span>
-            <div className="cm-interna"><label>Margen objetivo por tienda <span className="cm-insignia">INTERNO</span></label><Numero valor={Math.round((s.margenObjetivo ?? 0) * 1000) / 10} paso={1} sufijo="%" onChange={n => cambiar({ margenObjetivo: n / 100 })} />
+            <label>Reacción por tienda</label>
+            <span className="cm-par cm-trio">{(['A', 'B', 'C'] as Nivel[]).map(n => <span key={n} className="cm-nivel"><small>Riesgo {n}</small><Numero valor={Math.round(r.reaccionPorTienda[n] * 100) / 100} paso={0.05} onChange={v => reaccionTienda(n, v)} /></span>)}</span>
+            <small className="cm-nota">Sale de la unidad y la cobertura (precio ÷ tiendas por unidad, de día y de noche). Si se escribe a mano, queda fija.{s.reaccionPorTienda && Object.keys(s.reaccionPorTienda).length > 0 && <> <button type="button" className="cm-link" onClick={() => cambiar({ reaccionPorTienda: {} })}>Volver a calcularla</button></>}</small>
+            <div className="cm-interna cm-objetivo"><label>Margen objetivo por tienda <span className="cm-insignia">INTERNO</span></label><Numero valor={Math.round((s.margenObjetivo ?? 0) * 1000) / 10} paso={1} sufijo="%" onChange={n => cambiar({ margenObjetivo: n / 100 })} />
+              <small className="cm-nota">Muestra en la tabla el precio por tienda que da ese margen. En 0 no hace nada.</small>
               {(s.margenObjetivo ?? 0) > 0 && <button type="button" className="cm-link" onClick={aplicarObjetivo}>Llevar la reacción a ese margen</button>}</div>
-            <small className="cm-nota">Sale de la unidad y la cobertura (precio ÷ tiendas por unidad, día + noche). Si se cambia a mano queda fija.{s.reaccionPorTienda && Object.keys(s.reaccionPorTienda).length > 0 && <> <button type="button" className="cm-link" onClick={() => cambiar({ reaccionPorTienda: {} })}>Volver a calcularla</button></>}</small>
           </>}
           {opcion === 'E' && <>
             <label>Opción E: parte de la merma evitada</label><Numero valor={Math.round(s.opcionE.parteMerma * 100)} sufijo="%" onChange={n => cambiar({ opcionE: { ...s.opcionE, parteMerma: n / 100 } })} /></>}
