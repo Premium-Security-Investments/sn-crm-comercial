@@ -174,23 +174,22 @@ export function CotizadorModelos() {
           <div className="cm-k"><small>Personas en la operación</small><b>{entero(personas.hoy)} → {entero(personas.modelo)}</b><span>guardas {entero(t.puestos)} → {entero(t.guardasModelo)} · reacción {entero(personas.supervisoresHoy)} → {entero(personas.reaccion)}{personas.centralHoy || personas.centralModelo ? ` · central ${entero(personas.centralHoy)} → ${entero(personas.centralModelo)}` : ''}</span></div>
           <div className="cm-k"><small>Unidades de reacción</small><b>{entero(t.unidades)} turnos</b><span>de 12 h ({entero(t.unidadesDia)} de día · {entero(t.unidadesNoche)} de noche) · {entero(personas.reaccion)} personas</span></div>
         </div>
-        <section className="cm-hoja"><h2>Hoy frente al modelo, por ciudad<small>Cantidades en tiendas, puestos, turnos y personas · dinero en millones de pesos al mes, antes de IVA</small></h2>
+        <section className="cm-hoja"><h2>Hoy frente al modelo, por ciudad<small>Valores antes de IVA</small></h2>
           <div className="cm-tabla"><table><thead>
             <tr className="cm-grupo"><th></th><th colSpan={5}>Cantidades</th><th colSpan={5}>$ millones al mes</th></tr>
-            <tr><th>Ciudad</th><th>Tiendas</th><th>Tiendas A / B / C</th><th>Puestos de guarda hoy → modelo</th><th>Unidades de reacción (turnos 12 h)</th><th>Personas de reacción</th><th>Vigilancia hoy</th><th>Vigilancia con el modelo</th><th>Analítica</th><th>Total con el modelo</th><th>Frente a hoy</th></tr></thead>
+            <tr><th>Ciudad</th><th>Tiendas</th><th>Tiendas A / B / C</th><th>Guarda hoy → modelo</th><th>Unidades de reacción</th><th>Personas reacción</th><th>Hombres hoy</th><th>Hombres modelo</th><th>Analítica</th><th>Total modelo</th><th>Frente a hoy</th></tr></thead>
             <tbody>{zonasOrdenadas.map(z => <tr key={z.zona} className={z.incluida ? '' : 'cm-fuera'}><td>{z.zona}{z.modo === 'guarda_analitica' && <small className="cm-modo">guarda y analítica</small>}</td><td>{z.tiendas}</td><td>{z.A} / {z.B} / {z.C}</td><td>{z.puestos} → {z.guardasModelo}</td><td>{z.unidades}</td><td>{z.enModelo ? entero(z.unidades * s.personasPorTurno) : '—'}</td><td>{pesos(z.valor)}</td><td>{pesos(z.personalModelo)}</td><td>{pesos(z.valorAnalitica)}</td><td>{pesos(z.totalModelo)}</td><td className={z.incluida ? tono(z.frenteAHoy) : ''}>{z.incluida ? pesosSigno(z.frenteAHoy) : 'sin cambio'}</td></tr>)}</tbody>
             <tfoot><tr><td>Total de la oferta</td><td>{t.tiendas}</td><td>{t.A} / {t.B} / {t.C}</td><td>{t.puestos} → {t.guardasModelo}</td><td>{t.unidades}</td><td>{entero(personas.reaccion)}</td><td>{pesos(t.valor)}</td><td>{pesos(t.personalModelo)}</td><td>{pesos(t.valorAnalitica)}</td><td>{pesos(t.totalModelo)}</td><td className={tono(t.frenteAHoy)}>{pesosSigno(t.frenteAHoy)}</td></tr></tfoot>
           </table></div>
-          <small className="cm-nota">Vigilancia = lo que el cliente paga por guardas y unidades de reacción. Personas de reacción = turnos × {num(s.personasPorTurno)} personas por turno.</small>
           {r.zonas.some(z => z.proporcionInvalida) && <div className="notice error">Hay una proporción en cero: cada nivel necesita al menos 1 tienda por unidad.</div>}
         </section>
         <div className="cm-dos">
-          <section className="cm-hoja"><h2>Opciones de precio<small>$ millones al mes · lo que paga el cliente frente a hoy</small></h2>
-            <div className="cm-tabla"><table><thead><tr><th>Opción</th><th>Analítica que paga el cliente</th><th>Total que paga el cliente (vigilancia + analítica)</th><th>Frente a hoy</th><th className="cm-solo-interna">Margen bruto (% sobre lo que paga el cliente)</th></tr></thead>
-              <tbody>{r.opciones.map(o => <tr key={o.codigo} className={o.codigo === opcion ? 'cm-sel' : ''}><td>{o.codigo}{o.codigo === 'E' ? ' (6 meses)' : ''}</td><td>{pesos(o.valorAnalitica)}</td><td>{pesos(o.paga - o.parteMerma)}{o.parteMerma ? ` + ${pesos(o.parteMerma)} por merma` : ''}</td><td className={tono(o.frenteAHoy)}>{pesosSigno(o.frenteAHoy)}</td><td className="cm-solo-interna">{pesos(o.margen)} ({Math.round(o.margenPct * 100)} %)</td></tr>)}</tbody></table></div>
-            <small className="cm-nota">Opción E: durante 6 meses el cliente paga la analítica a menor precio más el {Math.round(s.opcionE.parteMerma * 100)} % de la merma que se evite; después pasa a la cuota de la opción A.</small>
+          <section className="cm-hoja"><h2>Opciones de precio<small>$ millones al mes</small></h2>
+            <div className="cm-tabla"><table><thead><tr><th>Opción</th><th>Analítica</th><th>Hombres + Analítica</th><th>Frente a hoy</th><th className="cm-solo-interna">Margen bruto</th></tr></thead>
+              <tbody>{r.opciones.map(o => <tr key={o.codigo} className={o.codigo === opcion ? 'cm-sel' : ''}><td>{o.codigo}{o.codigo === 'E' ? ' (6 meses)' : ''}</td><td>{pesos(o.valorAnalitica)}</td><td>{pesos(o.paga - o.parteMerma)}{o.parteMerma ? ` + ${pesos(o.parteMerma)} merma` : ''}</td><td className={tono(o.frenteAHoy)}>{pesosSigno(o.frenteAHoy)}</td><td className="cm-solo-interna">{pesos(o.margen)} ({Math.round(o.margenPct * 100)} %)</td></tr>)}</tbody></table></div>
+            <small className="cm-nota">Opción E: 6 meses con analítica más barata + {Math.round(s.opcionE.parteMerma * 100)} % de la merma evitada; después, opción A.</small>
           </section>
-          <section className="cm-hoja"><h2>Si la merma baja<small>$ millones · beneficio para el cliente con la opción elegida</small></h2>
+          <section className="cm-hoja"><h2>Si la merma baja<small>$ millones · beneficio para el cliente</small></h2>
             <div className="cm-tabla"><table><thead><tr><th>Merma baja</th><th>Merma evitada</th><th>Ahorro del modelo</th><th>Beneficio al mes</th><th>Al año</th></tr></thead>
               <tbody>{r.escenariosMerma.map(m => {
                 const parte = opcion === 'E' ? m.evitada * s.opcionE.parteMerma : 0;
@@ -203,8 +202,8 @@ export function CotizadorModelos() {
           <table><thead><tr><th>$ millones al mes</th><th>Hoy</th><th>Con el modelo (opción {opcion})</th></tr></thead>
             <tbody><tr><td>Ingreso</td><td>{pesos(t.valor)}</td><td>{pesos(t.totalModelo)}</td></tr><tr><td>Costo directo</td><td>{pesos(t.costoHoy)}</td><td>{pesos(t.costoModelo)}</td></tr>
               {t.ahorroCentral !== 0 && <tr><td>Central de monitoreo ({entero(t.centralPersonasHoy)} → {entero(t.centralPersonasModelo)} operadores), ya restado del costo</td><td></td><td className={t.ahorroCentral > 0 ? 'cm-bien' : 'cm-mal'}>{t.ahorroCentral > 0 ? '−' : '+'}{pesos(Math.abs(t.ahorroCentral))}</td></tr>}</tbody>
-            <tfoot><tr><td>Margen bruto (antes de gastos indirectos)</td><td>{pesos(t.margenHoy)} ({t.valor ? Math.round((t.margenHoy / t.valor) * 100) : 0} %)</td><td>{pesos(t.margenModelo)} ({t.totalModelo ? Math.round((t.margenModelo / t.totalModelo) * 100) : 0} %)</td></tr></tfoot></table>
-          <small className="cm-nota">Margen bruto: ingreso menos guardas, unidades de reacción, analítica y central. No descuenta gastos indirectos (administración, oficinas, supervisión general), impuestos, renta, intereses ni inversión inicial.</small>
+            <tfoot><tr><td>Margen bruto</td><td>{pesos(t.margenHoy)} ({t.valor ? Math.round((t.margenHoy / t.valor) * 100) : 0} %)</td><td>{pesos(t.margenModelo)} ({t.totalModelo ? Math.round((t.margenModelo / t.totalModelo) * 100) : 0} %)</td></tr></tfoot></table>
+          <small className="cm-nota">Margen bruto: antes de gastos indirectos, impuestos e intereses.</small>
           {r.unidad.pierde
             ? <div className="notice error">Cada unidad de reacción cuesta ${r.unidad.costo.toFixed(1).replace('.', ',')} M y se cobra a ${r.unidad.precio} M: pierde plata.</div>
             : <small className="cm-nota">Cada unidad de reacción cuesta ${r.unidad.costo.toFixed(1).replace('.', ',')} M y se cobra a ${r.unidad.precio} M (margen {Math.round(r.unidad.margenPct * 100)} %).</small>}
