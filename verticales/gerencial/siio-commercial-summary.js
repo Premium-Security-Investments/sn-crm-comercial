@@ -33,6 +33,20 @@ export function cleanEntityName(value) {
     .trim();
 }
 
+// Días de calendario de Colombia hasta el cierre (2026-12-02: con `Math.ceil` desde la medianoche UTC, un cierre de hoy
+// a las 10 a. m. salía «1 día», y de noche en Colombia la fecha UTC ya era mañana). Un cierre guardado como fecha sola
+// llega a medianoche UTC: es esa fecha, no la noche anterior en Colombia (igual que `fechaCorta` en la Portada).
+const BOGOTA_MS = 5 * 3600e3;
+export function diasHastaCierre(deadlineAt, now = new Date()) {
+  if (!deadlineAt) return null;
+  const cierre = new Date(deadlineAt);
+  if (Number.isNaN(cierre.getTime())) return null;
+  const soloFecha = cierre.getUTCHours() === 0 && cierre.getUTCMinutes() === 0;
+  const diaCierre = soloFecha ? cierre.toISOString().slice(0, 10) : new Date(cierre.getTime() - BOGOTA_MS).toISOString().slice(0, 10);
+  const hoy = new Date(now.getTime() - BOGOTA_MS).toISOString().slice(0, 10);
+  return Math.round((Date.parse(`${diaCierre}T00:00:00Z`) - Date.parse(`${hoy}T00:00:00Z`)) / DAY_MS);
+}
+
 export function buildCommercialSummary({ opportunities = [], stages = [], goals = [], tenders = [], decisions = [], profiles = [] }, { now = new Date() } = {}) {
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const year = today.getUTCFullYear();
@@ -127,8 +141,7 @@ export function buildCommercialSummary({ opportunities = [], stages = [], goals 
     .filter(item => !CLOSED_TENDER_STATUSES.has(item.tender_offer_status) && latestDecision.get(item.id) !== 'no_go')
     .map(item => {
       const tender = tenderByOpportunity.get(item.id) || null;
-      const deadline = tender?.deadline_at ? new Date(tender.deadline_at) : null;
-      const daysToDeadline = deadline ? Math.ceil((deadline.getTime() - today.getTime()) / DAY_MS) : null;
+      const daysToDeadline = diasHastaCierre(tender?.deadline_at, now);
       const decision = latestDecision.get(item.id) || null;
       const offerStatus = item.tender_offer_status || (decision ? null : 'pendiente_decision');
       let attention = null;
