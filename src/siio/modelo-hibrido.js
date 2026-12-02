@@ -137,7 +137,7 @@ export function calcularModelo(tiendas, supuestos = {}) {
 
   // Central de monitoreo (Juan, 2026-11-27): hoy hay un centro por CEDI; con el modelo se concentran en menos centros y con
   // menos operadores, y desde ellos se monitorean todas las tiendas. Los operadores no se le cobran aparte al cliente (van
-  // dentro de los puestos de los CEDI), así que lo que cambia es nuestro costo: el ahorro suma al margen del modelo.
+  // dentro de los puestos de los CEDI); su costo se resta en los dos márgenes, hoy y con el modelo.
   const central = supuestos.central || {};
   const personasPorPuestoCentral = numero(central.personasPorPuesto, 3);
   const personasCentralHoy = numero(central.puestosHoy) * personasPorPuestoCentral;
@@ -146,8 +146,14 @@ export function calcularModelo(tiendas, supuestos = {}) {
   total.centralPersonasHoy = personasCentralHoy;
   total.centralPersonasModelo = personasCentralModelo;
   total.ahorroCentral = ahorroCentral;
-  total.costoModelo -= ahorroCentral;
-  total.margenModelo += ahorroCentral;
+  // La central entra completa como costo, hoy y con el modelo (Juan, 2-dic): así se ve en las dos columnas y la
+  // diferencia entre ambas es el ahorro.
+  total.costoCentralHoy = personasCentralHoy * numero(central.costoPersona);
+  total.costoCentralModelo = personasCentralModelo * numero(central.costoPersona);
+  total.costoHoy += total.costoCentralHoy;
+  total.margenHoy -= total.costoCentralHoy;
+  total.costoModelo += total.costoCentralModelo;
+  total.margenModelo -= total.costoCentralModelo;
 
   // Opciones de precio de la analítica: solo cambia la analítica; el personal es el mismo.
   const costoTotal = total.costoModelo;

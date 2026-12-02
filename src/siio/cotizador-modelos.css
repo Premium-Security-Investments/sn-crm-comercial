@@ -85,11 +85,19 @@
 .cm-dos { grid-template-columns: 1fr; gap: 0; }
 
 /* «Qué compone este escenario» (vista interna). */
-.cm-descripcion dl { display: grid; grid-template-columns: 230px 1fr; gap: 6px 14px; margin: 8px 0 0; font-size: 13px; }
-.cm-descripcion dt { color: #52627a; font-weight: 600; }
-.cm-descripcion dd { margin: 0; color: #10213d; }
-.cm-nota-escenario { margin: 6px 0 4px; padding: 8px 10px; background: #f4f7fb; border-radius: 8px; color: #10213d; font-size: 13px; white-space: pre-line; }
-@media (max-width: 900px) { .cm-descripcion dl { grid-template-columns: 1fr; } }
+.cm-desc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; }
+.cm-descripcion h3 { margin: 10px 0 4px; font-size: 13px; color: #10213d; }
+.cm-descripcion ul { margin: 0; padding-left: 18px; font-size: 13px; color: #36465e; }
+.cm-descripcion li { margin: 2px 0; }
+@media (max-width: 900px) { .cm-desc-grid { grid-template-columns: 1fr; } }
 
 /* Encabezado de grupos en la tabla por ciudad: cantidades frente a pesos (Juan, 2-dic). */
 .cm tr.cm-grupo th { text-align: center; color: #10213d; font-weight: 700; border-bottom: 2px solid #c9d6e6; padding-bottom: 4px; }
+
+/* La tabla por ciudad no cabía completa (Juan, 2-dic): letra y relleno un poco menores y menú lateral más angosto. */
+.cm-grilla { grid-template-columns: 265px minmax(0, 1fr); }
+.cm .cm-tabla table { font-size: 12.5px; }
+.cm .cm-tabla th { font-size: 11.5px; padding-left: 5px; padding-right: 5px; }
+.cm .cm-tabla td { padding-left: 5px; padding-right: 5px; }
+.cm .cm-tabla td:first-child { min-width: 96px; }
+.cm h3 small.cm-nota { display: inline; margin-left: 6px; font-weight: 400; }
