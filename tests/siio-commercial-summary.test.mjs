@@ -135,7 +135,7 @@ test('licitaciones: sólo procesos vivos, con decisión pendiente o cierre venci
   assert.deepEqual(tenders.calendar.map(item => item.entity), ['Instituto B', 'Gobernación A', 'Fiscalía D'], 'excluye cerradas, descartadas y las que terminaron en no_go');
   const byEntity = Object.fromEntries(tenders.calendar.map(item => [item.entity, item]));
   assert.equal(byEntity['Gobernación A'].attention, 'requiere_decision');
-  assert.equal(byEntity['Gobernación A'].days_to_deadline, 3);
+  assert.equal(byEntity['Gobernación A'].days_to_deadline, 2, 'del 11 al 13 de octubre en Colombia: 2 días de calendario (antes el redondeo hacia arriba daba 3)');
   assert.equal(byEntity['Instituto B'].attention, 'cierre_vencido_sin_actualizar');
   assert.equal(byEntity['Fiscalía D'].attention, null, 'fuera de la ventana de 15 días');
   assert.equal(tenders.total_value, 22000);
@@ -199,4 +199,16 @@ test('un cierre guardado como fecha sola se muestra en esa fecha, no el día ant
   assert.match(closingDateLabel('2026-12-02T00:00:00Z'), /^2\D+dic/);
   assert.match(closingDateLabel('2026-11-24T14:00:00Z'), /^24\D+nov/);
   assert.match(closingDateLabel('2026-11-25T02:00:00Z'), /^24\D+nov/, 'una hora real se lee en hora de Colombia');
+});
+
+test('días hasta el cierre: de calendario en Colombia; una fecha sola es esa fecha (2026-12-02)', async () => {
+  const { diasHastaCierre } = await import('../verticales/gerencial/siio-commercial-summary.js');
+  const manana = new Date('2026-12-03T13:00:00Z'); // 8:00 a. m. en Colombia
+  assert.equal(diasHastaCierre('2026-12-03T15:00:00Z', manana), 0, 'cierra hoy a las 10 a. m.: «hoy», no «1 día»');
+  assert.equal(diasHastaCierre('2026-12-04T15:00:00Z', manana), 1);
+  assert.equal(diasHastaCierre('2026-12-03T00:00:00Z', manana), 0, 'fecha sola: el 3 de diciembre');
+  const noche = new Date('2026-12-03T03:00:00Z'); // 10:00 p. m. del 2 en Colombia
+  assert.equal(diasHastaCierre('2026-12-03T15:00:00Z', noche), 1, 'de noche en Colombia, el cierre de mañana sigue a 1 día');
+  assert.equal(diasHastaCierre('2026-12-01T22:00:00Z', manana), -2);
+  assert.equal(diasHastaCierre(null, manana), null);
 });

@@ -260,18 +260,22 @@ export function EstadoDeCarga({ t }: { t: TorreAvancys }) {
 // de la pestaña Clientes.
 function useClientesDe(t: TorreAvancys, mes: string | null): Clientes | 'cargando' | 'error' | null {
   const cerrado = t.torre?.mes_cerrado || null;
-  const [otro, setOtro] = useState<Clientes | 'cargando' | 'error' | null>(null);
+  // Lo leído va con su mes: al cambiar de mes, el render antes del efecto ya no muestra el mes anterior (el «parpadeo»
+  // anotado en la revisión de la Portada del 17-nov).
+  const [otro, setOtro] = useState<{ mes: string; datos: Clientes | 'cargando' | 'error' } | null>(null);
   useEffect(() => {
     if (!mes || mes === cerrado) return;
     let vivo = true;
-    setOtro('cargando');
+    setOtro({ mes, datos: 'cargando' });
     void conGuardado<Clientes>(`/api/siio/avancys/rentabilidad-aproximada?mes=${encodeURIComponent(mes)}`, {
-      aplicar: datos => { if (vivo) setOtro(datos); }, fallar: () => { if (vivo) setOtro(actual => (typeof actual === 'object' && actual ? actual : 'error')); },
+      aplicar: datos => { if (vivo) setOtro({ mes, datos }); },
+      fallar: () => { if (vivo) setOtro(actual => (actual?.mes === mes && typeof actual.datos === 'object' ? actual : { mes, datos: 'error' })); },
     });
     return () => { vivo = false; };
   }, [mes, cerrado]);
   if (!mes) return null;
-  return mes === cerrado ? t.torre?.clientes || null : otro;
+  if (mes === cerrado) return t.torre?.clientes || null;
+  return otro?.mes === mes ? otro.datos : 'cargando';
 }
 
 const quienPierde = (k: Clientes | null) => {
@@ -416,7 +420,7 @@ export function SiioPortada({ t, onIr, comercial = null }: { t: TorreAvancys; on
     renglones.push(<Renglon key="licitaciones" pregunta="¿Qué licitaciones hay que decidir?" periodo={aHoy(`Cierran en ${VENTANA_LICITACIONES} días o menos`)} tono={porDecidir.length ? 'mal' : 'bien'} ir={() => onIr('comercial')}
       respuesta={<><span className="valor">{porDecidir.length || 'Ninguna'} {porDecidir.length ? <small>sin decidir si nos presentamos</small> : null}</span>
         <span className="frase">{porDecidir.length ? 'Hay que decir GO o NO-GO antes del cierre.' : `Todas las que cierran en ${VENTANA_LICITACIONES} días ya tienen decisión.`}</span></>}
-      comparacion={<><Lista filas={porDecidir.slice(0, A_LA_VISTA).map(item => ({ nombre: `${entidad(item.entity)} · ${fechaCorta(item.deadline_at)} (${item.days_to_deadline} ${item.days_to_deadline === 1 ? 'día' : 'días'})`, valor: millones(item.total_value), mal: true }))} />
+      comparacion={<><Lista filas={porDecidir.slice(0, A_LA_VISTA).map(item => ({ nombre: `${entidad(item.entity)} · ${fechaCorta(item.deadline_at)} (${item.days_to_deadline === 0 ? 'hoy' : `${item.days_to_deadline} ${item.days_to_deadline === 1 ? 'día' : 'días'}`})`, valor: millones(item.total_value), mal: true }))} />
         {conGo.length ? <span>Con GO y en preparación: {conGo.map(item => `${entidad(item.entity)} (${fechaCorta(item.deadline_at)})`).join('; ')}.</span> : null}
         <span className="ver">Ver Licitaciones →</span></>} />);
   } else {
