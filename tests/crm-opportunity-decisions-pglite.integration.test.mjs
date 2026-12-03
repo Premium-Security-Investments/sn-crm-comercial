@@ -110,7 +110,9 @@ test('congelar: 30/60/90 días; la próxima gestión queda el día que vence', a
   await decide(pg, id, 'freeze', { days: 60, notes: 'Presupuesto hasta enero' });
   const after = await row(pg, id);
   assert.equal(after.frozen_reason, 'Presupuesto hasta enero');
-  const expected = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 7);
+  // La base cuenta desde el día de Colombia (v_today en America/Bogota): de noche en Colombia el día UTC ya es mañana y,
+  // si los 60 días cruzan un cambio de mes, el mes esperado salía uno más (falló en CI el 2026-12-03 a las 02:43Z).
+  const expected = new Date(Date.now() - 5 * 3_600_000 + 60 * 86_400_000).toISOString().slice(0, 7);
   assert.equal(after.frozen_until.toISOString().slice(0, 7), expected);
   assert.ok(after.next_action_at);
 });
