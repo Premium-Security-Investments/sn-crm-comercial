@@ -3,6 +3,7 @@ import '@fontsource/montserrat/latin-400.css';
 import '@fontsource/montserrat/latin-600.css';
 import '@fontsource/montserrat/latin-700.css';
 import './ingreso-marca.css';
+import { InstalarEnIngreso } from '../pwa/BotonInstalar';
 
 // La pantalla de ingreso con la marca de SecurityOps (design/marca-sn.tokens.json, componente.ingreso):
 // azul en todo el campo, panel de marca a la izquierda en escritorio y el formulario en su tarjeta.
@@ -45,6 +46,7 @@ export function IngresoMarca({ titulo, subtitulo, children }: { titulo: string; 
         <span className="sn-ingreso-pastilla-hora">{hora}</span>
       </div>
       <div className="sn-ingreso-tarjeta">
+        <InstalarEnIngreso />
         <h2>{titulo}</h2>
         <p className="sn-ingreso-subtitulo">{subtitulo}</p>
         {children}

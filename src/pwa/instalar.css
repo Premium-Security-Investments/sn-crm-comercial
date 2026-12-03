@@ -1,0 +1,15 @@
+/* La SIIO instalable: el botón de la pantalla de ingreso va sobre el azul, en contorno claro (nunca amarillo). */
+.sn-instalar{margin:0 0 18px}
+.sn-instalar-boton{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04);color:#DCE6F2;font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;cursor:pointer;box-shadow:none}
+.sn-instalar-boton:hover{background:rgba(255,255,255,.10);color:#fff}
+.sn-instalar-boton:focus-visible{outline:2px solid var(--sn-amarillo,#FFE001);outline-offset:2px}
+.sn-instalar-boton:disabled{opacity:.6;cursor:wait}
+.sn-instalar-error{margin:6px 0 0;text-align:center;font-size:12px;font-weight:600;color:var(--sn-letra-error,#FFC9C9)}
+.sn-instalar-apple{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:10px 12px;border:1px solid rgba(255,255,255,.10);border-radius:10px;background:rgba(255,255,255,.04);font-size:13px;font-weight:600;color:var(--sn-apagado,#8FA6C2);text-align:center}
+.sn-instalar-pasos{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:0 6px 6px 30px;font-size:12px;color:#4A5D74}
+@media (prefers-reduced-motion:no-preference){.sn-instalar-boton{transition:background-color .15s,color .15s}}
+/* Aviso de versión nueva: abajo, sin tapar el trabajo; azul de la casa con el botón amarillo («adelante»). */
+.sn-version-nueva{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;width:min(560px,calc(100% - 32px));padding:10px 14px;border-radius:12px;background:#001C3C;color:#fff;font-size:14px;font-weight:600;box-shadow:0 12px 30px rgba(0,15,34,.35)}
+.sn-version-nueva button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:8px;border:0;background:#FFE001;color:#001C3C;font-weight:700;cursor:pointer;box-shadow:none}
+.sn-version-nueva button.sn-version-luego{background:transparent;color:#DCE6F2;border:1px solid rgba(255,255,255,.2)}
+.sn-version-nueva button:focus-visible{outline:2px solid #fff;outline-offset:2px}
