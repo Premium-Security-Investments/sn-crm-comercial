@@ -217,10 +217,31 @@ function mesAnterior(mes: string) {
   return numero === 1 ? `${anio - 1}-12` : `${anio}-${String(numero - 1).padStart(2, '0')}`;
 }
 
-// El mes del que habla la Portada: el mes anterior si Avancys ya lo tiene; si no, el último cerrado.
+// Lo mismo que avancys-torre.js (NOMINA_COMPLETA): un mes cuya nómina contabilizada no llega al 85 % de la mediana de
+// los meses cerrados está a medio registrar.
+export const NOMINA_COMPLETA = 0.85;
+const medianaDe = (valores: number[]) => {
+  const orden = [...valores].sort((a, b) => a - b);
+  if (!orden.length) return 0;
+  const medio = Math.floor(orden.length / 2);
+  return orden.length % 2 ? orden[medio] : (orden[medio - 1] + orden[medio]) / 2;
+};
+/** Qué tanto de la nómina de un mes normal tiene ya el mes (null si no se puede decir). */
+export function parteDeNomina(meses: Mes[] | undefined, mes: string): number | null {
+  const fila = (meses || []).find(m => m.mes === mes);
+  const referencia = medianaDe((meses || []).filter(m => m.estado === 'cerrado' && m.mes !== mes).map(m => Math.abs(m.personal)));
+  return fila && referencia ? Math.abs(fila.personal) / referencia : null;
+}
+
+// El mes del que habla la Portada: el mes anterior si Avancys ya lo tiene con la nómina completa; si no, el último
+// cerrado. Con media nómina todos los clientes parecían ganar plata y el resultado salía inflado (Juan, 2026-12-03:
+// «me dice que no hay clientes que nos hacen perder dinero y hay mucha información incompleta»).
 export function mesPrincipal(t: TorreAvancys, hoy = new Date()) {
   const anterior = mesAnterior(hoy.toISOString().slice(0, 7));
-  return t.realDe(anterior) ? anterior : t.torre?.mes_cerrado || null;
+  if (!t.realDe(anterior)) return t.torre?.mes_cerrado || null;
+  const parte = parteDeNomina(t.torre?.meses, anterior);
+  if (parte !== null && parte < NOMINA_COMPLETA && t.torre?.mes_cerrado) return t.torre.mes_cerrado;
+  return anterior;
 }
 
 // La cartera vencida pesa «mal» desde esta parte de lo que nos deben.
@@ -440,7 +461,11 @@ export function SiioPortada({ t, onIr, comercial = null }: { t: TorreAvancys; on
     comparacion={<>{abiertos.some(fila => fila.mes === principal) ? <span>Por eso las cifras de {nombre(principal)} todavía pueden cambiar.</span> : null}
       <span>Facturación, cartera y CRM: leídos hoy.</span><span className="ver">Ver Fuentes →</span></>} />);
 
+  // Si la Portada no habla del mes anterior porque su nómina está incompleta, se dice arriba (regla 5 de la Portada).
+  const anterior = mesAnterior(mesActual);
+  const parteAnterior = principal !== anterior ? parteDeNomina(torre?.meses, anterior) : null;
   return <>
+    {parteAnterior !== null ? <div className="siio-aviso-mes" role="note"><p><strong>{mayuscula(nombre(anterior))} todavía no tiene la nómina completa en Avancys</strong> (va en el {Math.round(parteAnterior * 100)} % de un mes normal): con media nómina todos los clientes parecen ganar plata. Por eso la Portada habla de <strong>{nombre(principal)}</strong>, el último mes completo. {mayuscula(nombre(anterior))} entra cuando Contabilidad termine de registrar la nómina.</p></div> : null}
     <p className="siio-portada-cabeza siio-nota">Avancys y CRM{torre?.medido_en ? ` leídos el ${hora(torre.medido_en).replace(/\.$/, '')}` : ''}<EstadoDeCarga t={t} />{t.actualizando ? null : <button type="button" className="siio-enlace" onClick={() => void t.cargar(true)}>Volver a leer</button>}</p>
     <section className="siio-panel siio-portada" aria-label="Portada: siete preguntas">
       <ol>{renglones}</ol>

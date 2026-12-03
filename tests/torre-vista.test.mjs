@@ -171,7 +171,9 @@ test('portada opción A (Juan, 15-nov): el mes anterior con su cierre, cuatro ci
   const torre = read('src/siio/SiioTorreAvancys.tsx');
   // «Sin cierre formal · N días» en vez de «Cerrado» por la regla de los 30 días.
   assert.match(torre, /texto: `Sin cierre formal · \$\{dias\} \$\{dias === 1 \? 'día' : 'días'\}`/);
-  assert.match(torre, /return t\.realDe\(anterior\) \? anterior : t\.torre\?\.mes_cerrado \|\| null;/);
+  assert.match(torre, /if \(!t\.realDe\(anterior\)\) return t\.torre\?\.mes_cerrado \|\| null;/);
+  // Desde el 2026-12-03, sin la nómina completa (85 % de la mediana) habla del último cerrado: ver torre-portada-mes.test.mjs.
+  assert.match(torre, /if \(parte !== null && parte < NOMINA_COMPLETA && t\.torre\?\.mes_cerrado\) return t\.torre\.mes_cerrado;/);
   // Clientes del mes de la portada: con la Torre si es el último cerrado; si no, con la ruta de la pestaña Clientes.
   // Desde el 20-nov, primero lo guardado y después el vivo (conGuardado), aquí y en la pestaña Clientes.
   assert.equal((torre.match(/conGuardado<Clientes>\(`\/api\/siio\/avancys\/rentabilidad-aproximada\?mes=\$\{encodeURIComponent\(mes\)\}`/g) || []).length, 2);
