@@ -243,6 +243,9 @@ const PUBLIC_TENDER_DOCUMENT_FIELDS = Object.freeze([
   'extraction_status', 'extraction_version', 'extraction_parser',
   'extraction_char_count', 'extraction_text_hash', 'extraction_gap_reason',
   'analysis_suggestion',
+  // Quién produjo el documento (migración 150). Sin este campo la pantalla mostraba todos los documentos «sin
+  // declarar» aunque la base tuviera el origen, y al cambiarlo el selector volvía a «sin declarar» (Juan, 3-dic-2026).
+  'origin',
 ]);
 
 const normalizeDocumentKey = key => String(key).toLowerCase().replace(/[^a-z0-9]/g, '');
