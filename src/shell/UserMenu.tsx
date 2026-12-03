@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { InstalarEnMenu } from '../pwa/BotonInstalar';
 import {
   Bot, Briefcase, Building2, CalendarClock, Calculator, ChevronDown, ClipboardCheck, FileCheck2, Gauge, LayoutDashboard, LogOut, Eye, MessageCircle, Radar, RefreshCw, Scale, ShieldCheck, Sun, Target,
   type LucideIcon,
@@ -87,6 +88,7 @@ export function UserMenu({ name, email, role, whatsapp, onSaveWhatsapp, viewMode
           </div>
         </form>
         : <button type="button" role="menuitem" className="user-menu-item" onClick={startEditing}><MessageCircle size={16} aria-hidden="true" />{whatsapp ? `WhatsApp: ${whatsapp}` : 'Agregar mi WhatsApp'}</button>)}
+      <InstalarEnMenu onListo={() => setOpen(false)} />
       <button type="button" role="menuitem" className="user-menu-item" onClick={() => { setOpen(false); onRefresh(); }}><RefreshCw size={16} aria-hidden="true" />Actualizar datos</button>
       <button type="button" role="menuitem" className="user-menu-item is-exit" onClick={onSignOut}><LogOut size={16} aria-hidden="true" />Salir</button>
     </div>}

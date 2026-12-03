@@ -14,6 +14,8 @@ import { SiioDashboard } from './siio/SiioDashboard';
 import { CotizadorModelos } from './siio/CotizadorModelos';
 import { AvisoIngreso, IngresoMarca } from './shell/IngresoMarca';
 import { CabeceraMarca, LogoCincuentaAnos } from './shell/MarcoMarca';
+import { escucharInstalacion } from './pwa/instalacion';
+import { AvisoActualizacion } from './pwa/AvisoActualizacion';
 import { ChevronRight, Lock, Mail, Menu as MenuIcon } from 'lucide-react';
 import { AgentsView } from './platform/AgentsView';
 import { EstudiosSeguridadView } from './estudios-seguridad/EstudiosSeguridadView';
@@ -4151,4 +4153,6 @@ function UsersAdmin({ currentProfile }: { currentProfile: Profile }) {
   </section>;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+// La SIIO instalable (2026-12-03): el aviso de instalación del navegador se escucha desde el arranque.
+escucharInstalacion();
+createRoot(document.getElementById('root')!).render(<><App /><AvisoActualizacion /></>);
