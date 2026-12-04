@@ -88,6 +88,7 @@ import { dealMix } from './vigia/deal-mix.js';
 import { AvancysCollectionPanel } from './vigia/AvancysCollectionPanel';
 import { AvancysCommissionsPanel } from './vigia/AvancysCommissionsPanel';
 import { ContratosClientesPanel } from './vigia/ContratosClientesPanel';
+import { MiSemana } from './vigia/MiSemana';
 import { OpportunityQuotes, QuotesSection } from './vigia/QuotesSection';
 import { bogotaDay, decisionQuota, type DecisionQuota, DELETE_PERMISSION, isDeleteRequested, isFrozen, isOutOfActivePipeline, isPendingDecision, pendingDecisions } from './vigia/opportunity-decision-rules.js';
 import { bogotaMonth, monthlyGoalCompliance, type BehaviorReport, type BehaviorStatus } from './vigia/commercial-behavior.js';
@@ -3213,6 +3214,10 @@ function MyDayHome({ data, refresh }: { data: Bootstrap; refresh: () => Promise<
   // Y el contrato de la competencia en los prospectos: vence en seis meses, es el momento de entrar.
   const competitorContracts = useMemo(() => competitorContractsDue(opportunities, now), [opportunities, now]);
   const canCreate = canAccessRoute(data.currentProfile, 'new');
+  // Vista Día / Semana (Juan, 2026-12-04): la semana es la agenda en grilla, como Outlook. Se recuerda por persona.
+  const [vista, setVista] = useState<'dia' | 'semana'>(() => { try { return localStorage.getItem('mi-dia-vista') === 'semana' ? 'semana' : 'dia'; } catch { return 'dia'; } });
+  const elegirVista = (v: 'dia' | 'semana') => { setVista(v); try { localStorage.setItem('mi-dia-vista', v); } catch { /* sin almacenamiento */ } };
+  const weekGridRows = useMemo(() => opportunities.filter(o => isAgt003CommercialOpportunity(o) && !isOutOfActivePipeline(o, now) && !isTerminalStage(o.stage_code) && o.next_action_at), [opportunities, now]);
 
   const pendingCount = pendingDecisionRows.length;
   const todayCount = todayRows.length;
@@ -3356,7 +3361,12 @@ function MyDayHome({ data, refresh }: { data: Bootstrap; refresh: () => Promise<
           : <><h2 className="my-day-headline">{headline}</h2>
             {subline && <p className="my-day-subline">{subline}</p>}</>}
     </div>
-    {clientsFirst ? <>{clientsSection}{tendersSection}</> : <>{tendersSection}{clientsSection}</>}
+    {!tendersOnly && <div className="my-day-vista" role="group" aria-label="Vista">
+      <button type="button" aria-pressed={vista === 'dia'} onClick={() => elegirVista('dia')}>Día</button>
+      <button type="button" aria-pressed={vista === 'semana'} onClick={() => elegirVista('semana')}>Semana</button>
+    </div>}
+    {!tendersOnly && vista === 'semana' && <MiSemana filas={weekGridRows} now={now} />}
+    {(tendersOnly || vista === 'dia') && <>{clientsFirst ? <>{clientsSection}{tendersSection}</> : <>{tendersSection}{clientsSection}</>}</>}
   </section>
   </VigiaDock>;
 }
@@ -3479,6 +3489,8 @@ function ConsultantDetail({ data, ownerId }: { data: Bootstrap; ownerId: string 
         </div>
       </Panel>
     </div>
+    {/* La semana del comercial, como él la ve en Mi día (Juan, 2026-12-04): gestiones del CRM y, con Outlook conectado, sus citas. */}
+    <Panel title="Semana del consultor"><MiSemana filas={opportunities.filter(o => isAgt003CommercialOpportunity(o) && !isOutOfActivePipeline(o) && !isTerminalStage(o.stage_code) && o.next_action_at)} now={new Date()} perfilId={ownerId} propio={ownerId === data.currentProfile.id} /></Panel>
     <Panel title="KPIs mensuales del consultor">
       {monthly.length ? <div className="tablewrap"><table><thead><tr><SortableTh label="Mes" sortKey="month" sortConfig={consultantMonthlySortConfig} onSort={sortConsultantMonthlyBy}/><SortableTh label="Prospectos" sortKey="prospects" sortConfig={consultantMonthlySortConfig} onSort={sortConsultantMonthlyBy}/><SortableTh label="Cotizaciones" sortKey="quotes" sortConfig={consultantMonthlySortConfig} onSort={sortConsultantMonthlyBy}/><SortableTh label="Ventas aprobadas" sortKey="sales" sortConfig={consultantMonthlySortConfig} onSort={sortConsultantMonthlyBy}/><SortableTh label="Comisión proyectada" sortKey="commission" sortConfig={consultantMonthlySortConfig} onSort={sortConsultantMonthlyBy}/></tr></thead><tbody>{sortedConsultantMonthlyRows.slice(0,12).map((k,i)=><tr key={`${k.owner_name}-${k.period_month}-${i}`}><td>{fmtDate(k.period_month)}</td><td>{k.prospectos}</td><td>{k.cotizaciones}</td><td>{fmtMoneyCompact(k.ventas_aprobadas)}</td><td>{fmtMoneyCompact(k.comision_proyectada)}</td></tr>)}</tbody></table></div> : <p className="muted">Sin KPIs mensuales para este consultor.</p>}
     </Panel>
