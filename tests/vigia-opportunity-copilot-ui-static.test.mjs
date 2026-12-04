@@ -20,8 +20,10 @@ for (const marker of [
   'vigia-copilot-error',
 ]) assert.ok(component.includes(marker), `panel Vig-IA missing marker: ${marker}`);
 
+// Juan, 2026-12-04: la propuesta de correo se puede abrir en el Outlook del propio comercial, dirigida al decisor
+// (prop `correoDecisor`). El panel sigue sin ENVIAR nada: ni botón «Enviar» ni llamada a Graph/sendMail.
 for (const forbidden of [
-  '>Enviar<', 'decision_maker_email', 'recipient', '/api/opportunities', 'stage_code',
+  '>Enviar<', 'decision_maker_email', 'recipient', 'sendMail', 'graph.microsoft.com', '/api/opportunities', 'stage_code',
   '>Útil<', 'Necesita cambios', '/api/vigia/copilot/feedback',
   'Antes de contactar', 'Acción recomendada', 'vigia-copilot-missing', 'vigia-copilot-warnings',
   'Preparar seguimiento', 'Acciones para mejorar la propuesta',

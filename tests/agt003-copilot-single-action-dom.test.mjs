@@ -34,9 +34,16 @@ const okResult = subject => ({
   const regenerateButton = view.container.querySelector('.vigia-copilot-proposal-header button');
   assert.equal(regenerateButton.textContent, 'Cambiar preparación');
   assert.ok(regenerateButton.className.includes('secondary'), 'tras generar, "Cambiar preparación" debe ser visualmente secundario');
-  const copyButton = [...view.container.querySelectorAll('.vigia-copilot-actions button')].find(b => b.textContent === 'Copiar correo');
-  assert.ok(copyButton, 'debe existir el botón primario "Copiar correo"');
-  assert.equal(copyButton.className.includes('secondary'), false, '"Copiar correo" sigue siendo la acción primaria');
+  // Juan, 2026-12-04: en correo la acción primaria es «Abrir en Outlook» (el comercial revisa y envía desde su
+  // cuenta); «Copiar correo» queda como secundaria. Sigue habiendo una sola acción primaria.
+  const actionButtons = [...view.container.querySelectorAll('.vigia-copilot-actions button')];
+  const openButton = actionButtons.find(b => b.textContent === 'Abrir en Outlook');
+  const copyButton = actionButtons.find(b => b.textContent === 'Copiar correo');
+  assert.ok(openButton, 'debe existir el botón primario "Abrir en Outlook"');
+  assert.equal(openButton.className.includes('secondary'), false, '"Abrir en Outlook" es la acción primaria');
+  assert.ok(copyButton, 'debe seguir existiendo "Copiar correo"');
+  assert.ok(copyButton.className.includes('secondary'), '"Copiar correo" queda secundaria');
+  assert.equal(actionButtons.filter(b => !b.className.includes('secondary')).length, 1, 'una sola acción primaria');
   await view.unmount();
 }
 
