@@ -24,6 +24,44 @@ test('se respeta el tope de cantidad y de tamaño, sin cortar una lección a med
   assert.deepEqual(porTamano.map(item => item.id).slice(0, 2), ['L-01', 'L-02'], 'en orden de código');
 });
 
+// 2026-12-04: con el tope de 8.000, las 31 activas de producción (≈18.000 caracteres) se cortaban en silencio desde L-34.
+// Tamaños medidos en producción ese día (JSON por lección); las siete últimas son las aprobadas ese día.
+const TAMANOS_4_DIC = [423, 364, 328, 327, 303, 291, 378, 292, 476, 421, 504, 464, 552, 384, 405, 416, 347, 514, 358, 398, 385, 473, 441, 1498, 1414, 1964, 1779, 1124, 1533, 1268, 1149];
+const comoProduccion = () => TAMANOS_4_DIC.map((n, i) => leccion(`L-${String(i + 1).padStart(2, '0')}`, 'activa', {
+  statement: 'e'.repeat(Math.min(400, n - 120)), rationale: n > 520 ? 'p'.repeat(n - 520) : null,
+}));
+
+test('las 31 activas del 4-dic entran completas con el tope por defecto', () => {
+  const avisos = [];
+  const out = agt002LessonsForPrompt(comoProduccion(), { onTrim: aviso => avisos.push(aviso) });
+  assert.equal(out.length, 31);
+  assert.ok(out.every(item => item.leccion.length > 0));
+  assert.equal(out.filter(item => item.por_que).length, TAMANOS_4_DIC.filter(n => n > 520).length);
+  assert.deepEqual(avisos, []);
+});
+
+test('si no caben completas, las últimas entran con su enunciado y se avisa; ninguna desaparece', () => {
+  const avisos = [];
+  const out = agt002LessonsForPrompt(comoProduccion(), { maxChars: 12000, onTrim: aviso => avisos.push(aviso) });
+  assert.equal(out.length, 31, 'todas entran');
+  assert.ok(JSON.stringify(out).length <= 12000);
+  assert.equal(out[0].id, 'L-01');
+  assert.equal(out.at(-1).id, 'L-31');
+  assert.equal(out.at(-1).por_que, undefined, 'la última entra sólo con el enunciado');
+  assert.equal(avisos.length, 1);
+  assert.deepEqual(avisos[0].omitted, []);
+  assert.ok(avisos[0].compacted.includes('L-31'));
+});
+
+test('lo que no entra ni con el enunciado se omite y queda en el aviso', () => {
+  const avisos = [];
+  const out = agt002LessonsForPrompt(comoProduccion(), { maxChars: 3000, maxLessons: 30, onTrim: aviso => avisos.push(aviso) });
+  assert.ok(JSON.stringify(out).length <= 3000);
+  const omitidas = avisos[0].omitted;
+  assert.ok(omitidas.includes('L-31'), 'la que pasa del tope de cantidad');
+  assert.equal(out.length + omitidas.length, 31);
+});
+
 test('sin la tabla o con error, el lector devuelve vacío y no hace fallar nada', async () => {
   const sinTabla = { from: () => ({ select() { return this; }, in() { return this; }, order: async () => ({ data: null, error: { code: '42P01', message: 'relation psi_tender_lessons_current does not exist' } }) }) };
   assert.deepEqual(await loadAgt002LessonsForPrompt(sinTabla), []);

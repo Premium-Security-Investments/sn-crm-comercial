@@ -116,9 +116,13 @@ export async function listAgt002Lessons(database, { statuses = AGT002_LESSON_STA
   return data || [];
 }
 
-// Lo que Vig-IA Licitaciones recibe (PR b): sólo las activas, con tope de cantidad y de tamaño, en orden de código.
-export const AGT002_LESSONS_PROMPT_MAX_LESSONS = 40;
-export const AGT002_LESSONS_PROMPT_MAX_CHARS = 8000;
+// Lo que Vig-IA Licitaciones recibe (PR b): sólo las activas, en orden de código.
+// 2026-12-04 (arquitectura de conocimiento, fase 1): con 31 activas (≈18.000 caracteres) el tope de 8.000 cortaba en
+// silencio de L-34 en adelante, incluidas las siete aprobadas ese día. El tope sube y, si se pasa, las últimas entran
+// sólo con su enunciado en vez de desaparecer; lo que no entre ni así queda en el registro. La entrega por tema llega
+// con el buscador.
+export const AGT002_LESSONS_PROMPT_MAX_LESSONS = 80;
+export const AGT002_LESSONS_PROMPT_MAX_CHARS = 32000;
 
 export const AGT002_LESSONS_POLICY = [
   'lecciones_de_la_empresa son reglas que la empresa aprendió en procesos anteriores y que una persona aprobó: son patrón, no prueba de cumplimiento.',
@@ -128,27 +132,59 @@ export const AGT002_LESSONS_POLICY = [
   'Usa una lección sólo si este pliego trae el supuesto que la lección describe; si no lo trae, no la cites.',
 ].join(' ');
 
-/** Lecciones activas → bloque compacto para el prompt. Respeta el tope; lo que no cabe se omite entero, nunca a medias. */
-export function agt002LessonsForPrompt(lessons, { maxLessons = AGT002_LESSONS_PROMPT_MAX_LESSONS, maxChars = AGT002_LESSONS_PROMPT_MAX_CHARS } = {}) {
-  const out = [];
-  let size = 2;
+/**
+ * Lecciones activas → bloque para el prompt, en orden de código. Nunca se corta una lección a medias ni se omite en
+ * silencio: si las completas no caben, las últimas entran sólo con su enunciado (sin por qué ni cómo aplicar); si ni así
+ * caben, se omiten y `onTrim` recibe los códigos.
+ */
+export function agt002LessonsForPrompt(lessons, {
+  maxLessons = AGT002_LESSONS_PROMPT_MAX_LESSONS,
+  maxChars = AGT002_LESSONS_PROMPT_MAX_CHARS,
+  onTrim = null,
+} = {}) {
+  const candidates = [];
   for (const lesson of [...(Array.isArray(lessons) ? lessons : [])].sort((a, b) => String(a?.code).localeCompare(String(b?.code), 'es', { numeric: true }))) {
     if (!lesson || lesson.status !== 'activa' || !CODE.test(String(lesson.code || '')) || typeof lesson.statement !== 'string') continue;
-    const item = { id: lesson.code, categoria: AGT002_LESSON_CATEGORIES[lesson.category] || 'Otro', leccion: lesson.statement };
-    if (lesson.rationale) item.por_que = lesson.rationale;
-    if (lesson.how_to_apply) item.como_aplicar = lesson.how_to_apply;
-    const itemSize = JSON.stringify(item).length + 1;
-    if (out.length >= maxLessons || size + itemSize > maxChars) break;
-    out.push(Object.freeze(item));
-    size += itemSize;
+    const compact = { id: lesson.code, categoria: AGT002_LESSON_CATEGORIES[lesson.category] || 'Otro', leccion: lesson.statement };
+    const full = { ...compact };
+    if (lesson.rationale) full.por_que = lesson.rationale;
+    if (lesson.how_to_apply) full.como_aplicar = lesson.how_to_apply;
+    candidates.push({ full, compact, fullSize: JSON.stringify(full).length + 1, compactSize: JSON.stringify(compact).length + 1 });
   }
+  const kept = candidates.slice(0, maxLessons);
+  const omitted = candidates.slice(maxLessons).map(item => item.full.id);
+  const compacted = [];
+  // Lo que ocuparían en versión corta todas las que vienen después: así una completa nunca le quita el lugar a otra.
+  let restCompact = kept.reduce((sum, item) => sum + item.compactSize, 0);
+  let size = 2;
+  const out = [];
+  for (const item of kept) {
+    restCompact -= item.compactSize;
+    if (size + item.fullSize + restCompact <= maxChars) {
+      out.push(Object.freeze(item.full));
+      size += item.fullSize;
+    } else if (size + item.compactSize <= maxChars) {
+      out.push(Object.freeze(item.compact));
+      size += item.compactSize;
+      if (item.fullSize !== item.compactSize) compacted.push(item.full.id);
+    } else {
+      omitted.push(item.full.id);
+    }
+  }
+  if ((compacted.length || omitted.length) && typeof onTrim === 'function') onTrim({ compacted, omitted });
   return Object.freeze(out);
+}
+
+function warnTrim({ compacted, omitted }) {
+  console.warn('agt002_lessons_trimmed', {
+    event: 'agt002_lessons_trimmed', compacted: compacted.join(','), omitted: omitted.join(','),
+  });
 }
 
 /** Las activas listas para el prompt. Nunca hace fallar un análisis ni la Mesa: sin tabla o con error, lista vacía. */
 export async function loadAgt002LessonsForPrompt(database, options = {}) {
   try {
-    return agt002LessonsForPrompt(await listAgt002Lessons(database, { statuses: ['activa'] }), options);
+    return agt002LessonsForPrompt(await listAgt002Lessons(database, { statuses: ['activa'] }), { onTrim: warnTrim, ...options });
   } catch (error) {
     console.warn('agt002_lessons_unavailable', { event: 'agt002_lessons_unavailable', code: String(error?.code || 'error').slice(0, 80) });
     return Object.freeze([]);
