@@ -93,6 +93,7 @@ import { DEFAULT_GUARD_RATES, DEFAULT_TECH_RATES, normalizeGuardRates, normalize
 import { GUARD_OPPORTUNITY_TYPE, TECH_OPPORTUNITY_TYPE, opportunityValuesFromQuote } from '../src/vigia/quote-proposal.js';
 import { calcularComisiones } from '../src/vigia/comisiones.js';
 import { contratosDeClientes, inicioDeComision, resumenContratos } from '../src/vigia/contratos-clientes.js';
+import { crearLectorOutlook } from '../outlook-calendario.js';
 import { catalogoParaCotizar } from '../src/vigia/catalogo-avancys.js';
 import { CLIENT_DEAL_FIELD, CLIENT_PROFILE_FIELDS, hasClientProfileFields, normalizeClientDeal, normalizeClientProfile, profileCompleteness } from '../src/vigia/client-profile.js';
 import { LEAD_ANALYSIS_CONTRACT_VERSION, bogotaMonthStartIso, monthlyMaxFrom } from '../src/vigia/lead-analysis.js';
@@ -536,6 +537,7 @@ export const HTTP_ACTION_MATRIX = Object.freeze({
   'GET /api/agt003/avancys/cobro-por-comercial': ['vigia', ACTIONS.MODULE_DASHBOARD_VIEW],
   'GET /api/agt003/avancys/comisiones': ['vigia', ACTIONS.MODULE_DASHBOARD_VIEW],
   'GET /api/agt003/contratos-clientes': ['opportunities', ACTIONS.CRM_OPPORTUNITY_DETAIL_VIEW],
+  'GET /api/agt003/mi-semana/outlook': ['opportunities', ACTIONS.CRM_OPPORTUNITY_DETAIL_VIEW],
   'GET /api/agt003/catalogo': ['opportunities', ACTIONS.CRM_OPPORTUNITY_EDIT],
   'GET /api/agt003/quote-rates': ['opportunities', ACTIONS.CRM_OPPORTUNITY_DETAIL_VIEW],
   'POST /api/agt003/quote-rates': ['opportunities', ACTIONS.CRM_OPPORTUNITY_EDIT],
@@ -4837,6 +4839,42 @@ app.get('/api/agt003/contratos-clientes', async (req, res) => {
     const contratos = contratosDeClientes(archivo || [], avancys, bogotaDay(new Date()))
       .filter(c => todos || (c.comercial_id !== null && propios.has(c.comercial_id)));
     res.json({ alcance: todos ? 'todos' : 'propios', hoy: bogotaDay(new Date()), contratos, resumen: resumenContratos(contratos), motivo });
+  } catch (error) { sendError(res, error, error?.status || 400); }
+});
+
+// AGT-003 — Mi semana: las citas de Outlook del comercial en la grilla de Mi día (Juan, 2026-12-04). Cada quien ve
+// su calendario; dirección puede pedir el de otro comercial con `perfil=` (la vista de equipo). Sin el permiso de
+// aplicación de Microsoft configurado, responde `conectado: false` con el motivo y la pantalla sigue con el CRM.
+app.get('/api/agt003/mi-semana/outlook', async (req, res) => {
+  try {
+    const { profile: currentProfile } = await getAuthContext(req);
+    requireModuleAction(currentProfile, 'opportunities');
+    res.set('Cache-Control', 'private, no-store');
+    const lunes = String(req.query.lunes || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(lunes)) return res.status(400).json({ error: 'Falta la semana (lunes=AAAA-MM-DD).' });
+    let correo = currentProfile.microsoft_email;
+    const pedido = String(req.query.perfil || '');
+    if (pedido && pedido !== currentProfile.id) {
+      if (!veTodaLaCarteraComercial(currentProfile)) return res.status(403).json({ error: 'Sólo dirección ve el calendario de otro comercial.' });
+      const { data: otro, error } = await requireDb().from('psi_sales_profiles').select('microsoft_email').eq('id', pedido).maybeSingle();
+      if (error) throw error;
+      correo = otro?.microsoft_email || null;
+    }
+    const lector = crearLectorOutlook();
+    if (!lector) return res.json({ conectado: false, citas: [], motivo: 'Outlook todavía no está conectado: falta que un administrador de Microsoft 365 apruebe el permiso de lectura de calendarios.' });
+    if (!correo || /\.invalid$/i.test(correo)) return res.json({ conectado: false, citas: [], motivo: 'Este perfil no tiene correo de Microsoft.' });
+    // La semana de Bogotá (UTC−5, sin horario de verano): del lunes 00:00 al lunes siguiente 00:00.
+    const desde = new Date(`${lunes}T05:00:00Z`);
+    const hasta = new Date(desde.getTime() + 7 * 86_400_000);
+    try {
+      const citas = await lector.citas({ correo, desde: desde.toISOString(), hasta: hasta.toISOString() });
+      res.json({ conectado: true, citas, motivo: null });
+    } catch (falla) {
+      if (!falla?.codigo) throw falla;
+      res.json({ conectado: false, citas: [], motivo: falla.codigo === 'ErrorAccessDenied' || falla.codigo === 'Authorization_RequestDenied'
+        ? 'Microsoft no da acceso a este calendario: el permiso no incluye a esta persona.'
+        : `Outlook no respondió (${falla.codigo}).` });
+    }
   } catch (error) { sendError(res, error, error?.status || 400); }
 });
 
