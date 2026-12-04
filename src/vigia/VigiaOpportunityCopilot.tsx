@@ -22,12 +22,15 @@ import {
 } from './opportunity-preflight-presentation';
 import { presentCopilotBrief, presentCompactCopilotSummary, type CopilotPresentationBrief } from './copilot-presentation';
 import { isAgt003ModelFailureMessage } from './model-failures.js';
+import { enlaceCorreo, EVENTO_CORREO_ENVIADO, notaDeCorreoEnviado } from './abrir-en-outlook.js';
 
 type Request = <T>(url: string, options?: RequestInit) => Promise<T>;
 type Props = {
   opportunityId: string;
   request: Request;
   preflight: CommercialPreflightInput;
+  /** Correo del decisor: a quién va dirigido «Abrir en Outlook». */
+  correoDecisor?: string | null;
 };
 
 type ProposalDraft = { subject: string | null; body: string };
@@ -38,6 +41,9 @@ type ProposalProps = {
   alerts: ReturnType<typeof buildCommercialAlerts>;
   onDraftChange: (patch: Partial<ProposalDraft>) => void;
   onCopy: () => void;
+  onOpenOutlook?: () => void;
+  outlookOpened?: { destino: string | null; completo: boolean } | null;
+  onMarkSent?: () => void;
   onChangePreparation: () => void;
 };
 
@@ -57,7 +63,7 @@ export function VigiaCommercialAlerts({ alerts }: { alerts: ReturnType<typeof bu
 
 const CONFIDENCE_LABEL: Record<'low' | 'medium' | 'high', string> = { low: 'Baja', medium: 'Media', high: 'Alta' };
 
-export function VigiaCopilotProposal({ brief, draft, channel, alerts, onDraftChange, onCopy, onChangePreparation }: ProposalProps) {
+export function VigiaCopilotProposal({ brief, draft, channel, alerts, onDraftChange, onCopy, onOpenOutlook, outlookOpened, onMarkSent, onChangePreparation }: ProposalProps) {
   const presented = presentCopilotBrief(brief);
   const compact = presentCompactCopilotSummary(presented, alerts);
   const isEmail = channel === 'email';
@@ -77,7 +83,15 @@ export function VigiaCopilotProposal({ brief, draft, channel, alerts, onDraftCha
     </div>}
     <div className="vigia-copilot-draft">{isEmail && <label>Asunto<input value={draft.subject ?? ''} maxLength={300} onChange={event => onDraftChange({ subject: event.target.value })}/></label>}<label>Cuerpo<textarea value={draft.body} maxLength={8000} rows={10} onChange={event => onDraftChange({ body: event.target.value })}/></label></div>
     <div className="vigia-human-warning"><strong>Revisión humana</strong><span>Puede editar esta propuesta sin modificar el historial de la oportunidad. Verifique nombres, fechas, compromisos y tono antes de copiar el mensaje.</span></div>
-    <div className="vigia-copilot-actions"><button type="button" onClick={onCopy}>{isEmail ? 'Copiar correo' : 'Copiar WhatsApp'}</button></div>
+    <div className="vigia-copilot-actions">
+      {isEmail && onOpenOutlook && <button type="button" onClick={onOpenOutlook}>Abrir en Outlook</button>}
+      <button type="button" className={isEmail && onOpenOutlook ? 'secondary' : undefined} onClick={onCopy}>{isEmail ? 'Copiar correo' : 'Copiar WhatsApp'}</button>
+    </div>
+    {isEmail && outlookOpened && <div className="vigia-outlook-abierto" role="status">
+      <p>{outlookOpened.destino ? <>Se abrió en su Outlook, dirigido a <strong>{outlookOpened.destino}</strong>.</> : <>Se abrió en su Outlook <strong>sin destinatario</strong>: la oportunidad no tiene correo del decisor; escríbalo allá.</>}
+        {' '}{outlookOpened.completo ? 'Revíselo y envíelo desde allá si está de acuerdo.' : 'El texto era muy largo para el enlace y llegó recortado: el correo completo quedó copiado, péguelo en el cuerpo antes de enviar.'}</p>
+      {onMarkSent && <button type="button" className="secondary" onClick={onMarkSent}>Ya lo envié: registrar el seguimiento</button>}
+    </div>}
     <details className="vigia-copilot-context">
       <summary>Contexto y evidencia · {presented.facts.length} datos · {presented.inferences.length} inferencias · {presented.missingInformation.length} pendientes</summary>
       <section><h5>Datos utilizados</h5>{presented.facts.length ? <ul>{presented.facts.map((fact, index) => <li key={`${fact.text}-${index}`}>{fact.text}</li>)}</ul> : <p className="muted">Sin datos adicionales.</p>}</section>
@@ -88,9 +102,10 @@ export function VigiaCopilotProposal({ brief, draft, channel, alerts, onDraftCha
   </div>;
 }
 
-export function VigiaOpportunityCopilot({ opportunityId, request, preflight }: Props) {
+export function VigiaOpportunityCopilot({ opportunityId, request, preflight, correoDecisor }: Props) {
   const [state, setState] = useState(() => createOpportunityCopilotState(opportunityId));
   const [notice, setNotice] = useState('');
+  const [outlookOpened, setOutlookOpened] = useState<{ requestId: number; destino: string | null; completo: boolean } | null>(null);
   const intentFieldRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -118,6 +133,26 @@ export function VigiaOpportunityCopilot({ opportunityId, request, preflight }: P
       });
       return loadingState;
     });
+  };
+
+  // «Abrir en Outlook» (Juan, 2026-12-04): el comercial revisa y envía desde su propia cuenta. En celular va por
+  // `mailto:` (abre la app de correo); en computador, Outlook en la web. El correo completo queda copiado por si el
+  // enlace lo recorta.
+  const openOutlook = () => {
+    if (state.phase !== 'ready') return;
+    const { subject, body } = copilotClipboardPayload(state);
+    const movil = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    const enlace = enlaceCorreo({ para: correoDecisor, asunto: subject, cuerpo: body, movil });
+    void navigator.clipboard?.writeText(body).catch(() => undefined);
+    if (movil) window.location.href = enlace.url; else window.open(enlace.url, '_blank', 'noopener');
+    setOutlookOpened({ requestId: state.requestId, destino: enlace.destino, completo: enlace.completo });
+    setNotice('');
+  };
+  const markSent = () => {
+    if (state.phase !== 'ready') return;
+    const { subject, body } = copilotClipboardPayload(state);
+    window.dispatchEvent(new CustomEvent(EVENTO_CORREO_ENVIADO, { detail: { opportunityId, notes: notaDeCorreoEnviado({ asunto: subject, cuerpo: body, destino: outlookOpened?.destino ?? null }) } }));
+    setNotice('Quedó listo en «Registrar seguimiento»: ponga la próxima gestión y guárdelo.');
   };
 
   const copyDraft = async () => {
@@ -158,6 +193,9 @@ export function VigiaOpportunityCopilot({ opportunityId, request, preflight }: P
       alerts={alerts}
       onDraftChange={patch => setState(current => editCopilotDraft(current, patch))}
       onCopy={() => void copyDraft()}
+      onOpenOutlook={openOutlook}
+      outlookOpened={outlookOpened?.requestId === ready.requestId ? outlookOpened : null}
+      onMarkSent={markSent}
       onChangePreparation={() => setState(current => changeCopilotPreparation(current))}
     />}
     {notice && <div className="notice" role="status">{notice}</div>}

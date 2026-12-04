@@ -68,6 +68,7 @@ import { EMPTY_TABS_ACCESS, PROFILE_TEMPLATES, PROGRAMACION_PERMISSION, accessFr
 import { supabaseBrowser } from './supabaseBrowser';
 import { VigiaCommercial } from './vigia/VigiaCommercial';
 import { VigiaOpportunityCopilot } from './vigia/VigiaOpportunityCopilot';
+import { EVENTO_CORREO_ENVIADO } from './vigia/abrir-en-outlook.js';
 import { PSI_AGENT_ROUTER_NAME, VIGIA_VISIBLE_NAMES } from './vigia/agentIdentity';
 import { canRenderOpportunityCopilot } from './vigia/opportunity-copilot-state';
 import { buildFollowUpHistory } from './opportunity-followup-presentation.js';
@@ -1737,6 +1738,7 @@ function OpportunityDetail({ id, data, refresh }: { id: string; data: Bootstrap;
       opportunityId={o.id}
       request={api}
       preflight={{ nextAction: priorityNextAction, expectedClose: priorityClose, decisionMaker: priorityDecisionMaker }}
+      correoDecisor={o.decision_maker_email}
     />}
     {o.service_type_code !== 'licitacion_publica' && <MeetingBriefPanel
       opportunity={o}
@@ -2248,6 +2250,20 @@ function MeetingBriefPanel({ opportunity, interactions, siblings, focusRef, canA
 }
 function FollowUpForm({ opportunityId, opportunity, currentProfile, onSaved }: { opportunityId: string; opportunity: Opportunity; currentProfile: Profile; onSaved: () => Promise<void> }) {
   const [form, setForm] = useState({ interaction_type: 'nota', notes: '', occurred_at: bogotaToday(), next_action_at: '' }); const [status, setStatus] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  // «Ya lo envié» desde «Abrir en Outlook» (Juan, 2026-12-04): llena el formulario con el correo y lo muestra; el
+  // comercial pone la próxima gestión y guarda. No se guarda solo: el envío no lo ve el CRM.
+  useEffect(() => {
+    const escuchar = (event: Event) => {
+      const detail = (event as CustomEvent<{ opportunityId: string; notes: string }>).detail;
+      if (!detail || detail.opportunityId !== opportunityId) return;
+      setForm(current => ({ ...current, interaction_type: 'correo', notes: detail.notes, occurred_at: bogotaToday() }));
+      setStatus('');
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    window.addEventListener(EVENTO_CORREO_ENVIADO, escuchar);
+    return () => window.removeEventListener(EVENTO_CORREO_ENVIADO, escuchar);
+  }, [opportunityId]);
   // F4: una oportunidad abierta no puede quedar sin próxima gestión. No se pide si el negocio ya se cerró, si es
   // licitación (su cronograma lo maneja Licitaciones) o si ya hay una fecha futura vigente, que el servidor acepta.
   const liveNextAction = hasLiveNextAction({ nextActionAt: opportunity.next_action_at });
@@ -2259,7 +2275,7 @@ function FollowUpForm({ opportunityId, opportunity, currentProfile, onSaved }: {
   const hoyBogota = bogotaToday();
   const topeProximaGestion = `${bogotaToday(new Date(Date.now() + NEXT_ACTION_MAX_DAYS * 86_400_000))}T23:59`;
   const save = async (e: React.FormEvent) => { e.preventDefault(); setStatus('Guardando…'); try { await api(`/api/opportunity-interactions?id=${encodeURIComponent(opportunityId)}`, { method:'POST', body: JSON.stringify({ interaction_type: form.interaction_type, notes: form.notes, occurred_at: followUpDateToIso(form.occurred_at), next_action_at: form.next_action_at ? new Date(form.next_action_at).toISOString() : null }) }); setForm({...form, notes:''}); setStatus(form.next_action_at ? 'Seguimiento registrado.' : 'Seguimiento registrado. Falta agendar la próxima gestión.'); await onSaved(); } catch(err) { setStatus(err instanceof Error ? err.message : String(err)); } };
-  return <Panel title="Registrar seguimiento"><p className="followup-form-hint">Este registro alimenta el historial comercial y las recomendaciones de {VIGIA_VISIBLE_NAMES.commercial}. Describa hechos, acuerdos, responsables y el siguiente paso.</p><form onSubmit={save} className="form followup-form followup-form-compact"><label>Tipo de seguimiento<Select value={form.interaction_type} onChange={v=>setForm({...form, interaction_type:v})} options={interactionTypes.map(t=>[t, interactionTypeLabels[t]])} empty=""/></label><label>Registrado por<input value={currentProfile.full_name} readOnly/></label><label>Fecha del seguimiento<input type="date" max={hoyBogota} value={form.occurred_at} onChange={e=>setForm({...form, occurred_at:e.target.value})}/></label><label>{nextActionRequired ? 'Próxima gestión' : 'Próxima gestión (opcional)'}<input type="datetime-local" required={nextActionRequired} max={topeProximaGestion} value={form.next_action_at} onChange={e=>setForm({...form, next_action_at:e.target.value})}/>{nextActionRequired ? <small>Obligatoria: diga cuándo es el siguiente contacto. Si el negocio ya se cerró, use "Decidir" para registrarlo como aprobado, perdido o descartado.</small> : liveNextAction ? <small>Ya está agendada para {fmtDate(opportunity.next_action_at)}. Si cambió, ponga la fecha nueva.</small> : null}</label><label>Detalle del seguimiento<textarea required placeholder={FOLLOW_UP_NOTES_PLACEHOLDER} value={form.notes} onChange={e=>setForm({...form, notes:e.target.value})}/></label><button>Guardar seguimiento</button>{status && <small>{status}</small>}</form></Panel>;
+  return <Panel title="Registrar seguimiento"><p className="followup-form-hint">Este registro alimenta el historial comercial y las recomendaciones de {VIGIA_VISIBLE_NAMES.commercial}. Describa hechos, acuerdos, responsables y el siguiente paso.</p><form ref={formRef} onSubmit={save} className="form followup-form followup-form-compact"><label>Tipo de seguimiento<Select value={form.interaction_type} onChange={v=>setForm({...form, interaction_type:v})} options={interactionTypes.map(t=>[t, interactionTypeLabels[t]])} empty=""/></label><label>Registrado por<input value={currentProfile.full_name} readOnly/></label><label>Fecha del seguimiento<input type="date" max={hoyBogota} value={form.occurred_at} onChange={e=>setForm({...form, occurred_at:e.target.value})}/></label><label>{nextActionRequired ? 'Próxima gestión' : 'Próxima gestión (opcional)'}<input type="datetime-local" required={nextActionRequired} max={topeProximaGestion} value={form.next_action_at} onChange={e=>setForm({...form, next_action_at:e.target.value})}/>{nextActionRequired ? <small>Obligatoria: diga cuándo es el siguiente contacto. Si el negocio ya se cerró, use "Decidir" para registrarlo como aprobado, perdido o descartado.</small> : liveNextAction ? <small>Ya está agendada para {fmtDate(opportunity.next_action_at)}. Si cambió, ponga la fecha nueva.</small> : null}</label><label>Detalle del seguimiento<textarea required placeholder={FOLLOW_UP_NOTES_PLACEHOLDER} value={form.notes} onChange={e=>setForm({...form, notes:e.target.value})}/></label><button>Guardar seguimiento</button>{status && <small>{status}</small>}</form></Panel>;
 }
 const publicActuationOptions = [['requirement_pending','Requerimiento pendiente'],['information_requested','Información solicitada'],['addendum_reviewed','Adenda revisada'],['observation_recorded','Observación registrada'],['internal_meeting','Reunión interna'],['case_note','Nota del caso']];
 const businessEventLabels: Record<string, string> = {

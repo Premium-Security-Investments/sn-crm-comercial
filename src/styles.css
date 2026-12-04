@@ -1364,3 +1364,7 @@ td.numeric-value{white-space:nowrap}
   .semana-cabeza{display:none}
 }
 .panel .mi-semana{border:0;box-shadow:none;padding:0;background:transparent}
+
+/* «Abrir en Outlook» (2026-12-04): lo que pasó al abrirlo y el paso siguiente. */
+.vigia-outlook-abierto{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:8px;padding:10px 12px;border:1px solid #cfe0ff;border-radius:10px;background:#f3f7ff;font-size:13.5px;line-height:1.45;color:#26354d}
+.vigia-outlook-abierto p{margin:0}
