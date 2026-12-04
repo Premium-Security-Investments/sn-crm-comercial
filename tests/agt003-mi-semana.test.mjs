@@ -159,3 +159,9 @@ test('el servidor entrega todos los plazos en /api/tender-mi-dia sin cambiar el 
   const server = read('../server/index.js');
   assert.match(server, /calendario: tenderCalendario\(\{ processes, hechos: hechos \|\| \[\] \}\),\n    \.\.\.buildTenderMiDia\(/);
 });
+
+test('sin Outlook conectado la Semana no muestra aviso ni lo pone en la leyenda (Juan, 2026-12-04)', () => {
+  const vista = read('../src/vigia/MiSemana.tsx');
+  assert.doesNotMatch(vista, /outlook\.motivo/);
+  assert.match(vista, /\{outlook\?\.conectado && <><i className="es-outlook" \/> Outlook<\/>\}/);
+});

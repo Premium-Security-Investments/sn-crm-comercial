@@ -44,7 +44,8 @@ function Bloque({ e }: { e: EventoSemana }) {
 
 /**
  * Mi semana (Juan, 2026-12-04): la agenda del comercial como la ve en Outlook. Los bloques azules son las próximas
- * gestiones del CRM (abren la oportunidad); los grises, las citas de Outlook cuando esté conectado; arriba de cada día,
+ * gestiones del CRM (abren la oportunidad); los grises, las citas de Outlook cuando esté conectado (sin conexión no se
+ * dice nada: Juan, 2026-12-04, «eso no suma para nada»); arriba de cada día,
  * los contratos que vencen. `perfilId` de otra persona es la vista de dirección sobre un comercial.
  */
 export function MiSemana({ filas, now, perfilId, propio = true, licitaciones = false, crm = true }: { filas: FilaSemana[]; now: Date; perfilId?: string; propio?: boolean; licitaciones?: boolean; crm?: boolean }) {
@@ -105,11 +106,10 @@ export function MiSemana({ filas, now, perfilId, propio = true, licitaciones = f
       <p className="semana-leyenda">
         {licitaciones && <><i className="es-licitacion" /> Licitación: hacer <i className="es-entidad" /> Licitación: entidad </>}
         {crm && <><i className="es-gestion" /> CRM <i className="es-contrato" /> Contrato </>}
-        <i className="es-outlook" /> Outlook
+        {outlook?.conectado && <><i className="es-outlook" /> Outlook</>}
       </p>
     </div>
     {semana.vencidasAntes > 0 && lunes === lunesDe(hoy) && <p className="semana-aviso"><strong>{semana.vencidasAntes === 1 ? '1 gestión vencida' : `${semana.vencidasAntes} gestiones vencidas`}</strong> de semanas anteriores no aparece{semana.vencidasAntes === 1 ? '' : 'n'} aquí: están en Mi día, para decidir.</p>}
-    {outlook && !outlook.conectado && outlook.motivo && <p className="semana-nota">{outlook.motivo}</p>}
     {plazosError && <p className="semana-nota">No se pudieron traer los plazos de las licitaciones: {plazosError}</p>}
     {angosto && <div className="semana-chips" role="tablist">{semana.dias.map(d => <button key={d.dia} type="button" role="tab" aria-selected={d.dia === dias[0]?.dia} className={`${d.esHoy ? 'es-hoy' : ''}`} onClick={() => setDiaMovil(d.dia)}>
       <span>{DIA_CORTO.format(utc(d.dia)).replace('.', '')}</span><strong>{Number(d.dia.slice(8))}</strong>{d.eventos.length + d.todoElDia.length > 0 && <i />}
