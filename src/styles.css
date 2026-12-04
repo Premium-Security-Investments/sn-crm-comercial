@@ -1328,7 +1328,10 @@ td.numeric-value{white-space:nowrap}
 .semana-todo-dia{border-top:1px solid #eef2f7;font-size:11.5px}
 .semana-todo-dia>span{padding:6px 6px 6px 0;color:#7a879c;text-align:right;font-size:11px}
 .semana-todo-dia>div{display:flex;flex-direction:column;gap:3px;padding:4px;border-left:1px solid #eef2f7;min-width:0}
-.semana-chip{display:block;padding:3px 6px;border-radius:5px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none}
+.semana-chip{display:flex;flex-direction:column;gap:1px;padding:3px 6px;border-radius:5px;border-left:3px solid;font-size:12px;line-height:1.25;text-decoration:none;min-width:0}
+.semana-chip strong,.semana-chip small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.semana-chip strong{font-weight:650}
+.semana-chip small{font-size:11.5px;opacity:.85;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .semana-cuerpo{position:relative;display:grid;grid-template-columns:var(--hora) repeat(var(--dias),minmax(0,1fr));border-top:1px solid #e3e8f0}
 .semana-horas{position:relative}
 .semana-horas span{position:absolute;right:8px;transform:translateY(-50%);font-size:11.5px;color:#7a879c;white-space:nowrap}
@@ -1345,6 +1348,11 @@ td.numeric-value{white-space:nowrap}
 .es-outlook{background:#eef1f5;border-color:#8c99ad;color:#344257}
 .es-contrato{background:#fff3d6;border-color:#d08a00;color:#7a4b00}
 .es-gestion.es-vencida{background:#fde4e1;border-color:#d92d20;color:#8f1d14}
+.es-licitacion{background:#ece5ff;border-color:#6d3fd6;color:#3d1f8f}
+.es-entidad{background:#e3f4f2;border-color:#14837a;color:#0d4f4a}
+.es-hecho{opacity:.55}
+.es-hecho strong{text-decoration:line-through}
+.semana-leyenda i.es-licitacion{border:0;border-left:3px solid #6d3fd6}.semana-leyenda i.es-entidad{border:0;border-left:3px solid #14837a}
 .semana-leyenda i.es-gestion,.semana-leyenda i.es-outlook,.semana-leyenda i.es-contrato{border:0;border-left:3px solid}
 .semana-leyenda i.es-gestion{border-color:#1b64f2}.semana-leyenda i.es-outlook{border-color:#8c99ad}.semana-leyenda i.es-contrato{border-color:#d08a00}
 .semana-ahora{position:absolute;left:0;right:0;border-top:2px solid #d92d20;z-index:3}

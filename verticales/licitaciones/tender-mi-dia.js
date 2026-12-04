@@ -71,7 +71,7 @@ export function etapaDeCarta(nombre) {
 }
 const ETAPAS_CON_CARTA = new Set(ETAPA_DE_CARTA.map(([, kind]) => kind));
 
-function accionDe(deadline) {
+export function accionDe(deadline) {
   if (ACCION_POR_TIPO[deadline?.kind]) return ACCION_POR_TIPO[deadline.kind];
   const label = String(deadline?.label || '');
   if (MANIFESTACION.test(label) && !LIMITAR_A_MIPYMES.test(label)) return { actividad: 'presentar', texto: 'Manifestar interés' };

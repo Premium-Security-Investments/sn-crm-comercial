@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../apiClient';
 import { addBogotaDays, bogotaDay } from './opportunity-decision-rules.js';
-import { armarSemana, bogotaMinutes, lunesDe, type CitaOutlook, type EventoSemana } from './mi-semana.js';
+import { armarSemana, bogotaMinutes, lunesDe, type CitaOutlook, type EventoSemana, type PlazoLicitacion } from './mi-semana.js';
 
 type FilaSemana = { id: string; company_name: string; stage_name?: string | null; next_action_at: string | null };
 type RespuestaOutlook = { conectado: boolean; citas: CitaOutlook[]; motivo: string | null };
+type RespuestaLicitaciones = { calendario?: PlazoLicitacion[] };
 type RespuestaContratos = { contratos: { nit: string; razon_social: string | null; fecha_fin: string | null }[] };
 
 const HORA_PX = 48;
@@ -32,7 +33,7 @@ function Bloque({ e }: { e: EventoSemana }) {
   const alto = Math.max(22, ((e.fin as number) - (e.inicio as number)) / 60 * HORA_PX - 2);
   const ancho = 100 / (e.cols || 1);
   const estilo = { top: `${((e.inicio as number) / 60) * HORA_PX}px`, height: `${alto}px`, left: `calc(${(e.col || 0) * ancho}% + 2px)`, width: `calc(${ancho}% - 4px)` };
-  const clase = `semana-bloque es-${e.tipo}${e.vencida ? ' es-vencida' : ''}`;
+  const clase = `semana-bloque es-${e.tipo}${e.vencida ? ' es-vencida' : ''}${e.hecho ? ' es-hecho' : ''}`;
   const contenido = <>
     <strong>{e.titulo}</strong>
     {alto > 34 && <small>{hora(e.inicio as number)}{e.detalle ? ` · ${e.detalle}` : ''}{e.vencida ? ' · vencida' : ''}</small>}
@@ -46,13 +47,25 @@ function Bloque({ e }: { e: EventoSemana }) {
  * gestiones del CRM (abren la oportunidad); los grises, las citas de Outlook cuando esté conectado; arriba de cada día,
  * los contratos que vencen. `perfilId` de otra persona es la vista de dirección sobre un comercial.
  */
-export function MiSemana({ filas, now, perfilId, propio = true }: { filas: FilaSemana[]; now: Date; perfilId?: string; propio?: boolean }) {
+export function MiSemana({ filas, now, perfilId, propio = true, licitaciones = false, crm = true }: { filas: FilaSemana[]; now: Date; perfilId?: string; propio?: boolean; licitaciones?: boolean; crm?: boolean }) {
   const hoy = bogotaDay(now) || '';
   const [lunes, setLunes] = useState(() => lunesDe(hoy));
   const [diaMovil, setDiaMovil] = useState(hoy);
   const angosto = useAngosto();
   const [outlook, setOutlook] = useState<RespuestaOutlook | null>(null);
   const [contratos, setContratos] = useState<{ id: string; cliente: string; fecha_fin: string }[]>([]);
+  const [plazos, setPlazos] = useState<PlazoLicitacion[]>([]);
+  const [plazosError, setPlazosError] = useState('');
+
+  // Licitaciones (2026-12-04): todos los plazos de los procesos abiertos, del mismo cronograma de Mi día de licitaciones.
+  useEffect(() => {
+    if (!licitaciones || !propio) return;
+    let vigente = true;
+    api<RespuestaLicitaciones>('/api/tender-mi-dia')
+      .then(r => { if (vigente) setPlazos(r.calendario || []); })
+      .catch(e => { if (vigente) setPlazosError(e instanceof Error ? e.message : String(e)); });
+    return () => { vigente = false; };
+  }, [licitaciones, propio]);
 
   useEffect(() => {
     let vigente = true;
@@ -64,15 +77,15 @@ export function MiSemana({ filas, now, perfilId, propio = true }: { filas: FilaS
   }, [lunes, perfilId, propio]);
 
   useEffect(() => {
-    if (!propio) return;
+    if (!propio || !crm) return;
     let vigente = true;
     api<RespuestaContratos>('/api/agt003/contratos-clientes?alcance=propios')
       .then(r => { if (vigente) setContratos((r.contratos || []).filter(c => c.fecha_fin).map(c => ({ id: c.nit, cliente: nombre(c.razon_social), fecha_fin: c.fecha_fin as string }))); })
       .catch(() => undefined);
     return () => { vigente = false; };
-  }, [propio]);
+  }, [propio, crm]);
 
-  const semana = useMemo(() => armarSemana(filas, { now, lunes, contratos, outlook: outlook?.citas || [] }), [filas, now, lunes, contratos, outlook]);
+  const semana = useMemo(() => armarSemana(filas, { now, lunes, contratos, outlook: outlook?.citas || [], licitaciones: plazos }), [filas, now, lunes, contratos, outlook, plazos]);
   const dias = angosto ? semana.dias.filter(d => d.dia === (diaMovil >= semana.lunes && diaMovil <= semana.domingo ? diaMovil : semana.lunes)) : semana.dias;
   const horas = Array.from({ length: (semana.hasta - semana.desde) / 60 }, (_, i) => semana.desde + i * 60);
   const ahora = bogotaMinutes(now) ?? 0;
@@ -89,10 +102,15 @@ export function MiSemana({ filas, now, perfilId, propio = true }: { filas: FilaS
       <button type="button" className="semana-flecha" aria-label="Semana anterior" onClick={() => mover(-7)}>‹</button>
       <button type="button" className="semana-flecha" aria-label="Semana siguiente" onClick={() => mover(7)}>›</button>
       <h3>{rango}</h3>
-      <p className="semana-leyenda"><i className="es-gestion" /> CRM <i className="es-outlook" /> Outlook <i className="es-contrato" /> Contrato</p>
+      <p className="semana-leyenda">
+        {licitaciones && <><i className="es-licitacion" /> Licitación: hacer <i className="es-entidad" /> Licitación: entidad </>}
+        {crm && <><i className="es-gestion" /> CRM <i className="es-contrato" /> Contrato </>}
+        <i className="es-outlook" /> Outlook
+      </p>
     </div>
     {semana.vencidasAntes > 0 && lunes === lunesDe(hoy) && <p className="semana-aviso"><strong>{semana.vencidasAntes === 1 ? '1 gestión vencida' : `${semana.vencidasAntes} gestiones vencidas`}</strong> de semanas anteriores no aparece{semana.vencidasAntes === 1 ? '' : 'n'} aquí: están en Mi día, para decidir.</p>}
     {outlook && !outlook.conectado && outlook.motivo && <p className="semana-nota">{outlook.motivo}</p>}
+    {plazosError && <p className="semana-nota">No se pudieron traer los plazos de las licitaciones: {plazosError}</p>}
     {angosto && <div className="semana-chips" role="tablist">{semana.dias.map(d => <button key={d.dia} type="button" role="tab" aria-selected={d.dia === dias[0]?.dia} className={`${d.esHoy ? 'es-hoy' : ''}`} onClick={() => setDiaMovil(d.dia)}>
       <span>{DIA_CORTO.format(utc(d.dia)).replace('.', '')}</span><strong>{Number(d.dia.slice(8))}</strong>{d.eventos.length + d.todoElDia.length > 0 && <i />}
     </button>)}</div>}
@@ -106,8 +124,8 @@ export function MiSemana({ filas, now, perfilId, propio = true }: { filas: FilaS
       {hayTodoElDia && <div className="semana-todo-dia">
         <span>Todo el día</span>
         {dias.map(d => <div key={d.dia}>{d.todoElDia.map(e => e.href
-          ? <a key={e.id} className={`semana-chip es-${e.tipo}${e.vencida ? ' es-vencida' : ''}`} href={e.href} title={e.titulo}>{e.titulo}</a>
-          : <span key={e.id} className={`semana-chip es-${e.tipo}`} title={e.titulo}>{e.titulo}</span>)}</div>)}
+          ? <a key={e.id} className={`semana-chip es-${e.tipo}${e.vencida ? ' es-vencida' : ''}${e.hecho ? ' es-hecho' : ''}`} href={e.href} title={`${e.titulo}${e.detalle ? ` · ${e.detalle}` : ''}`}><strong>{e.titulo}</strong>{e.detalle && <small>{e.detalle}</small>}</a>
+          : <span key={e.id} className={`semana-chip es-${e.tipo}`} title={`${e.titulo}${e.detalle ? ` · ${e.detalle}` : ''}`}><strong>{e.titulo}</strong>{e.detalle && <small>{e.detalle}</small>}</span>)}</div>)}
       </div>}
       <div className="semana-cuerpo" style={{ height: `${horas.length * HORA_PX}px` }}>
         <div className="semana-horas">{horas.map(h => <span key={h} style={{ top: `${((h - semana.desde) / 60) * HORA_PX}px` }}>{hora(h)}</span>)}</div>
@@ -120,6 +138,7 @@ export function MiSemana({ filas, now, perfilId, propio = true }: { filas: FilaS
         </div>)}
       </div>
     </div>
-    {semana.total === 0 && <p className="semana-nota">No hay gestiones agendadas en esta semana. Al registrar un seguimiento, la «próxima gestión» aparece aquí a su hora.</p>}
+    {crm && !licitaciones && semana.total === 0 && <p className="semana-nota">No hay gestiones agendadas en esta semana. Al registrar un seguimiento, la «próxima gestión» aparece aquí a su hora.</p>}
+    {licitaciones && !crm && semana.plazos === 0 && <p className="semana-nota">No hay plazos de licitaciones en esta semana.</p>}
   </section>;
 }

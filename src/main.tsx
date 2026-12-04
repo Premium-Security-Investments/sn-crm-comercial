@@ -3377,12 +3377,13 @@ function MyDayHome({ data, refresh }: { data: Bootstrap; refresh: () => Promise<
           : <><h2 className="my-day-headline">{headline}</h2>
             {subline && <p className="my-day-subline">{subline}</p>}</>}
     </div>
-    {!tendersOnly && <div className="my-day-vista" role="group" aria-label="Vista">
+    <div className="my-day-vista" role="group" aria-label="Vista">
       <button type="button" aria-pressed={vista === 'dia'} onClick={() => elegirVista('dia')}>Día</button>
       <button type="button" aria-pressed={vista === 'semana'} onClick={() => elegirVista('semana')}>Semana</button>
-    </div>}
-    {!tendersOnly && vista === 'semana' && <MiSemana filas={weekGridRows} now={now} />}
-    {(tendersOnly || vista === 'dia') && <>{clientsFirst ? <>{clientsSection}{tendersSection}</> : <>{tendersSection}{clientsSection}</>}</>}
+    </div>
+    {/* La semana también es de licitaciones (Juan, 2026-12-04): «que a Katherine le aparezcan el día de observar, de radicar». */}
+    {vista === 'semana' && <MiSemana filas={tendersOnly ? [] : weekGridRows} now={now} licitaciones={seesTenders} crm={!tendersOnly} />}
+    {vista === 'dia' && <>{clientsFirst ? <>{clientsSection}{tendersSection}</> : <>{tendersSection}{clientsSection}</>}</>}
   </section>
   </VigiaDock>;
 }

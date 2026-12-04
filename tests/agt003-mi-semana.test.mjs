@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { armarSemana, bogotaMinutes, lunesDe } from '../src/vigia/mi-semana.js';
 import { citaDeGraph, configuracionDeOutlook, crearLectorOutlook } from '../outlook-calendario.js';
+import { tenderCalendario } from '../verticales/licitaciones/tender-calendario.js';
+import { miDiaClave } from '../verticales/licitaciones/tender-mi-dia.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 // Viernes 4 de diciembre de 2026, 10:50 a. m. en Bogotá.
@@ -111,6 +113,49 @@ test('la ruta existe en los dos backends, exige el módulo y sólo dirección ve
 
 test('Mi día ofrece la vista Semana con la grilla', () => {
   const main = read('../src/main.tsx');
-  assert.match(main, /<MiSemana filas=\{weekGridRows\}/);
+  assert.match(main, /<MiSemana filas=\{tendersOnly \? \[\] : weekGridRows\} now=\{now\} licitaciones=\{seesTenders\} crm=\{!tendersOnly\} \/>/);
+  assert.doesNotMatch(main, /\{!tendersOnly && <div className="my-day-vista"/, 'quien sólo trabaja licitaciones también tiene la Semana');
   assert.match(main, /aria-pressed=\{vista === 'semana'\}/);
+});
+
+test('licitaciones: observar y presentar son tareas; lo demás es de la entidad; sin ventana de días; hecho y cierre contradicho', () => {
+  const processes = [
+    { opportunity_id: 'L1', entity: 'Rama Judicial - Dirección Seccional de Administración Judicial de Pereira', offer_status: 'en_preparacion', deadlines: [
+      { kind: 'OBSERVATIONS', value: '2026-12-02T16:00:00-05:00', label: 'Observaciones al pliego definitivo' },
+      { kind: 'SUBMISSION', value: '2026-12-15T10:00:00-05:00', label: 'Cierre' },
+      { kind: 'ANSWERS', value: '2026-12-04', label: 'Respuesta a observaciones' },
+      { kind: 'EVALUATION_OBSERVATIONS', value: '2026-12-20T17:00:00-05:00', label: 'Observaciones al informe' },
+      { kind: 'ADDENDA', value: '2026-12-05T09:00:00-05:00', label: 'Adenda', certainty: 'CONTRADICTED' },
+    ] },
+    { opportunity_id: 'L2', entity: 'Terminal', offer_status: 'presentada', deadlines: [
+      { kind: 'SUBMISSION', value: '2026-12-03T10:00:00-05:00', label: 'Cierre' },
+      { kind: 'SUBMISSION', value: '2026-12-01T10:00:00-05:00', label: 'Cierre', certainty: 'CONTRADICTED' },
+    ] },
+  ];
+  const hechos = [{ item_key: miDiaClave('L1', 'OBSERVATIONS', '2026-12-02T16:00:00-05:00') }];
+  const items = tenderCalendario({ processes, hechos });
+  const textos = items.map(i => `${i.proceso}|${i.tipo}|${i.texto}|${i.day}`);
+  assert.deepEqual(textos, [
+    'Rama Judicial · Seccional Pereira|accion|Radicar observaciones al definitivo|2026-12-02',
+    'Rama Judicial · Seccional Pereira|entidad|Respuesta a observaciones|2026-12-04',
+    'Rama Judicial · Seccional Pereira|accion|Presentar la oferta (cierre)|2026-12-15',
+  ], 'sin el informe (no presentada), sin la adenda contradicha y sin los cierres de la ya presentada');
+  assert.equal(items[0].hecho, true);
+  assert.equal(items[0].tiene_hora, true);
+
+  const s = armarSemana([], { now: NOW, licitaciones: items });
+  const miercoles = s.dias.find(d => d.dia === '2026-12-02').eventos[0];
+  assert.deepEqual([miercoles.tipo, miercoles.inicio, miercoles.fin, miercoles.hecho], ['licitacion', 16 * 60, 17 * 60, true]);
+  assert.equal(miercoles.titulo, 'Rama Judicial · Seccional Pereira');
+  assert.equal(miercoles.detalle, 'Radicar observaciones al definitivo · hecho');
+  assert.equal(miercoles.href, '#/detail/L1');
+  const viernes = s.dias.find(d => d.dia === '2026-12-04').todoElDia[0];
+  assert.deepEqual([viernes.tipo, viernes.titulo, viernes.detalle], ['entidad', 'Rama Judicial · Seccional Pereira', 'Respuesta a observaciones']);
+  assert.equal(s.plazos, 2);
+  assert.equal(armarSemana([], { now: NOW, lunes: '2026-12-14', licitaciones: items }).plazos, 1, 'la semana siguiente trae el cierre');
+});
+
+test('el servidor entrega todos los plazos en /api/tender-mi-dia sin cambiar el resto de Mi día de licitaciones', () => {
+  const server = read('../server/index.js');
+  assert.match(server, /calendario: tenderCalendario\(\{ processes, hechos: hechos \|\| \[\] \}\),\n    \.\.\.buildTenderMiDia\(/);
 });

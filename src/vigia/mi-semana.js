@@ -32,7 +32,7 @@ export const HORA_FIN = 19 * 60;
  * @param {object[]} oportunidades abiertas del comercial (ya filtradas: comerciales, vigentes, no terminales)
  * @param {{ now?: Date, lunes?: string, contratos?: object[], outlook?: { id: string, titulo: string, inicio: string, fin: string, todoElDia?: boolean, detalle?: string }[] }} opciones
  */
-export function armarSemana(oportunidades, { now = new Date(), lunes, contratos = [], outlook = [] } = {}) {
+export function armarSemana(oportunidades, { now = new Date(), lunes, contratos = [], outlook = [], licitaciones = [] } = {}) {
   const hoy = bogotaDay(now);
   const inicio = lunes || lunesDe(hoy);
   const dias = Array.from({ length: 7 }, (_, i) => {
@@ -86,6 +86,29 @@ export function armarSemana(oportunidades, { now = new Date(), lunes, contratos 
     hasta = Math.max(hasta, Math.min(24 * 60, Math.ceil(fin / 60) * 60));
   }
 
+  // Plazos de licitaciones (2026-12-04): la tarea de la persona (observar, presentar, manifestar) o la fecha que publica
+  // la entidad. Con hora, un bloque de una hora que empieza a la hora del plazo (cabe el proceso y la tarea); sin hora,
+  // arriba del día.
+  const DURACION_PLAZO = 60;
+  for (const p of licitaciones) {
+    const destino = porDia.get(p.day);
+    if (!destino) continue;
+    const base = {
+      id: `licitacion-${p.key}`,
+      tipo: p.tipo === 'accion' ? 'licitacion' : 'entidad',
+      titulo: p.proceso,
+      detalle: [p.texto, p.por_confirmar ? 'por confirmar en SECOP' : '', p.hecho ? 'hecho' : ''].filter(Boolean).join(' · '),
+      href: p.opportunity_id ? `#/detail/${p.opportunity_id}` : null,
+      vencida: false,
+      hecho: Boolean(p.hecho),
+    };
+    const minuto = p.tiene_hora ? bogotaMinutes(p.value) : null;
+    if (minuto === null || minuto === 0) { destino.todoElDia.push({ ...base, inicio: null, fin: null }); continue; }
+    destino.eventos.push({ ...base, inicio: minuto, fin: minuto + DURACION_PLAZO });
+    desde = Math.min(desde, Math.floor(minuto / 60) * 60);
+    hasta = Math.max(hasta, Math.min(24 * 60, Math.ceil((minuto + DURACION_PLAZO) / 60) * 60));
+  }
+
   for (const c of contratos) {
     const destino = porDia.get(String(c.fecha_fin || '').slice(0, 10));
     if (!destino) continue;
@@ -97,7 +120,8 @@ export function armarSemana(oportunidades, { now = new Date(), lunes, contratos 
     columnas(d.eventos);
   }
   const total = dias.reduce((n, d) => n + [...d.eventos, ...d.todoElDia].filter(e => e.tipo === 'gestion').length, 0);
-  return { lunes: inicio, domingo: addBogotaDays(inicio, 6), hoy, dias, desde, hasta, vencidasAntes, total };
+  const plazos = dias.reduce((n, d) => n + [...d.eventos, ...d.todoElDia].filter(e => e.tipo === 'licitacion' || e.tipo === 'entidad').length, 0);
+  return { lunes: inicio, domingo: addBogotaDays(inicio, 6), hoy, dias, desde, hasta, vencidasAntes, total, plazos };
 }
 
 /** Reparte los bloques que se cruzan en columnas, como Outlook: cada uno recibe `col` y `cols`. */
