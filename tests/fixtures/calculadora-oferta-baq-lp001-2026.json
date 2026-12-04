@@ -1,0 +1,1115 @@
+{
+ "proceso": "DSAJ Barranquilla LP-001-2026, Formato 14.1",
+ "fuente": "Formato 14.1 de la Entidad (bin/f141_formato_entidad.xlsx del artefacto 2026-12-03-AGT-002-calculo-economico-barranquilla); parámetros por servicio leídos de la descripción",
+ "smlmv_2026": 1750905,
+ "incremento": 0.048,
+ "prima_entidad": 4500,
+ "presupuesto_oficial": 9288641647,
+ "periodos": [
+  {
+   "titulo": "1) PERÍODO DEL 28 AL 31 DE DICIEMBRE DE 2026.",
+   "anio": 2026,
+   "dias": 3,
+   "factor": 10.21,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS x 30 DIAS CON ARMA",
+     "cantidad": 7,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS X 30 DÍAS SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 13 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 13,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 12 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 12 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 11 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 11,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 6,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    }
+   ]
+  },
+  {
+   "titulo": "2) PERÍODO DEL 1 AL 10 DE ENERO DE 2027.",
+   "anio": 2027,
+   "dias": 10,
+   "factor": 10.21,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS x 30 DIAS MES-  CON ARMA",
+     "cantidad": 7,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS  x 30 DIAS MES - SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 13 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 13,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 12 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 12 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 11 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 11,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 6,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    }
+   ]
+  },
+  {
+   "titulo": "3) PERÍODO DEL 11 DE ENERO AL 21 DE MARZO DE 2027.",
+   "anio": 2027,
+   "dias": 71,
+   "factor": 10.21,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS CON ARMA",
+     "cantidad": 7,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 13 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 13,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIO DE 12 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 2,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIO DE 12 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIO DE 11 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 3,
+     "horas": 11,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 8,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS SIN ARMA",
+     "cantidad": 1,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS  DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 13,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO -  SIN ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 3 HORAS NOCTURNAS  DE LUNES A VIERNES SIN FESTIVO CON ARMA",
+     "cantidad": 2,
+     "horas": 3,
+     "variable": 0.5241,
+     "dias_mes": 20,
+     "jornada": 11,
+     "con_arma": true
+    }
+   ]
+  },
+  {
+   "titulo": "4) PERÍODO DEL 22 AL 28 DE MARZO DE 2027.",
+   "anio": 2027,
+   "dias": 7,
+   "factor": 10.21,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS CON ARMA",
+     "cantidad": 7,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 13 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 13,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 12 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 12 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 11 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 11,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 6,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    }
+   ]
+  },
+  {
+   "titulo": "5) PERÍODO DEL 29 DE MARZO AL 30 DE JUNIO",
+   "anio": 2027,
+   "dias": 92,
+   "factor": 10.21,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS CON ARMA",
+     "cantidad": 7,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 13 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 13,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIO DE 12 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 2,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIO DE 12 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIO DE 11 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 3,
+     "horas": 11,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 8,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS SIN ARMA",
+     "cantidad": 1,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 13,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DE LUNES A VIERNES SIN FESTIVO -  SIN ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 3 HORAS NOCTURNAS DE LUNES A VIERNES SIN FESTIVO CON ARMA",
+     "cantidad": 2,
+     "horas": 3,
+     "variable": 0.5241,
+     "dias_mes": 20,
+     "jornada": 11,
+     "con_arma": true
+    }
+   ]
+  },
+  {
+   "titulo": "6) PERÍODO DEL 01 DE JULIO AL 19 DE DICIEMBRE",
+   "anio": 2027,
+   "dias": 169,
+   "factor": 10.38,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS CON ARMA",
+     "cantidad": 7,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 13 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 13,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIO DE 12 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 2,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIO DE 12 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIO DE 11 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 3,
+     "horas": 11,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 8,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS SIN ARMA",
+     "cantidad": 1,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 13,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO -  SIN ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 3 HORAS NOCTURNAS DE LUNES A VIERNES SIN FESTIVO CON ARMA",
+     "cantidad": 2,
+     "horas": 3,
+     "variable": 0.5241,
+     "dias_mes": 20,
+     "jornada": 11,
+     "con_arma": true
+    }
+   ]
+  },
+  {
+   "titulo": "7) PERÍODO DEL 20 AL 31 DE DICIEMBRE DE 2027.",
+   "anio": 2027,
+   "dias": 11,
+   "factor": 10.38,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS CON ARMA",
+     "cantidad": 7,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 13 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 13,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 12 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 12 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 11 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 11,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 6,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    }
+   ]
+  },
+  {
+   "titulo": "8) PERÍODO DEL 1 AL 10 DE ENERO DE 2028.",
+   "anio": 2028,
+   "dias": 10,
+   "factor": 10.38,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS CON ARMA",
+     "cantidad": 11,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 12 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 5,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS",
+     "cantidad": 1,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    }
+   ]
+  },
+  {
+   "titulo": "9) PERÍODO DEL 11 DE ENERO AL 9 DE ABRIL DE 2028",
+   "anio": 2028,
+   "dias": 89,
+   "factor": 10.38,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS CON ARMA",
+     "cantidad": 11,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIO DE 12 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIO DE 11 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 3,
+     "horas": 11,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 8,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS SIN ARMA",
+     "cantidad": 1,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 13,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO -  SIN ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS - CON ARMA",
+     "cantidad": 1,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    }
+   ]
+  },
+  {
+   "titulo": "10) PERÍODO DEL 10 AL 16 DE ABRIL DE 2028",
+   "anio": 2028,
+   "dias": 7,
+   "factor": 10.38,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS CON ARMA",
+     "cantidad": 11,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 12 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 5,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS - CON ARMA",
+     "cantidad": 1,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    }
+   ]
+  },
+  {
+   "titulo": "11) PERÍODO DEL 17 DE ABRIL AL 30 DE NOVIEMBRE DE 2028",
+   "anio": 2028,
+   "dias": 224,
+   "factor": 10.38,
+   "servicios": [
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS CON ARMA",
+     "cantidad": 11,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS * 30 DÍAS SIN ARMA",
+     "cantidad": 1,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 30,
+     "jornada": 24,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 24 HORAS CON ARMA DE LUNES A VIERNES SIN FESTIVO",
+     "cantidad": 2,
+     "horas": 24,
+     "variable": 1,
+     "dias_mes": 20,
+     "jornada": 24,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIO DE 12 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - SIN ARMA",
+     "cantidad": 1,
+     "horas": 12,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIO DE 11 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 3,
+     "horas": 11,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS CON ARMA",
+     "cantidad": 8,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 10 HORAS DIURNAS LUNES A VIERNES SIN INCLUIR FESTIVOS SIN ARMA",
+     "cantidad": 1,
+     "horas": 10,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS DE LUNES A VIERNES SIN FESTIVO - CON ARMA",
+     "cantidad": 13,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": true
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS DIURNAS  DE LUNES A VIERNES SIN FESTIVO -  SIN ARMA",
+     "cantidad": 2,
+     "horas": 9,
+     "variable": 0.4759,
+     "dias_mes": 20,
+     "jornada": 13,
+     "con_arma": false
+    },
+    {
+     "descripcion": "SERVICIOS 9 HORAS NOCTURNAS SÁBADOS, DOMINGOS Y FESTIVOS - CON ARMA",
+     "cantidad": 1,
+     "horas": 9,
+     "variable": 0.5241,
+     "dias_mes": 10,
+     "jornada": 11,
+     "con_arma": true
+    }
+   ]
+  }
+ ]
+}
