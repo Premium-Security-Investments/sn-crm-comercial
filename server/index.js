@@ -75,6 +75,7 @@ import { cierreMandaElPliego } from '../verticales/licitaciones/tender-cierre-pl
 import { cronogramaFaltante } from '../verticales/licitaciones/tender-cronograma-faltante.js';
 import { dossierItemConsequence, isOpenDossierItem, overdueSummary } from '../verticales/licitaciones/tender-dossier-vencidos.js';
 import { buildTenderMiDia } from '../verticales/licitaciones/tender-mi-dia.js';
+import { tenderCalendario } from '../verticales/licitaciones/tender-calendario.js';
 import { isAgt002OurObservationLetter } from '../verticales/licitaciones/agt002-nuestras-observaciones.js';
 import { AGT002_DRAFT_BUCKET, isAgt002DraftStoragePath } from '../verticales/licitaciones/agt002-workbench-document.js';
 import { TENDER_OFFER_PACKAGE_MATRIX_NAME, buildTenderOfferPackageManifest, tenderOfferPackageIndex } from '../verticales/licitaciones/tender-offer-package.js';
@@ -8576,6 +8577,8 @@ async function readTenderMiDia(database, currentProfile, now = new Date()) {
   const doneName = new Map(doneNames.map(row => [row.id, String(row.full_name || '').trim().split(/\s+/)[0] || null]));
   return {
     without_access: withoutAccess, procesos: processes.length, hechos_disponible: hechosDisponible,
+    // Todos los plazos, sin ventana, para la vista Semana de Mi día (2026-12-04).
+    calendario: tenderCalendario({ processes, hechos: hechos || [] }),
     ...buildTenderMiDia({ processes, requisitos, today,
       hechos: (hechos || []).map(row => ({ item_key: row.item_key, done_at: row.done_at, done_by_name: doneName.get(row.done_by) || null })) }),
   };
