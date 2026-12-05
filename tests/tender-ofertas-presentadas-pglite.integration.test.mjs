@@ -11,13 +11,15 @@ const m024 = read('migrations/024_tender_offer_status_transitions.sql');
 const m191 = read('migrations/191_tender_ofertas_presentadas.sql');
 const r191 = read('rollbacks/191_tender_ofertas_presentadas_rollback.sql');
 const m234 = read('migrations/234_oferta_no_presentada_cierra.sql');
+const m244 = read('migrations/244_presentada_sin_radicado_ni_enlace.sql');
+const r244 = read('rollbacks/244_presentada_sin_radicado_ni_enlace_rollback.sql');
 
 const JUAN = '60b26173-1226-476b-a958-cf2917661432';
 const KATHERINE = '8c172493-12aa-4be1-893a-2e5e93f7fba2';
 const O = '6ca7043f-ec54-4938-8674-1696403123bd';
 const T = '33333333-3333-4333-8333-333333333333';
 
-async function db({ go = true, ready = false, con191 = true, con234 = false } = {}) {
+async function db({ go = true, ready = false, con191 = true, con234 = false, con244 = false } = {}) {
   const pg = new PGlite();
   await pg.exec(`
     create role anon; create role authenticated; create role service_role;
@@ -44,6 +46,7 @@ async function db({ go = true, ready = false, con191 = true, con234 = false } = 
       create table public.psi_tender_closure_acta (id uuid primary key default gen_random_uuid(), closure_kind text);`);
     await pg.exec(m234);
   }
+  if (con244) await pg.exec(m244);
   return pg;
 }
 
@@ -155,5 +158,31 @@ test('append-only, sólo service_role, meta 2027 de Juan, y la reversa', async (
 test('sin la 191 escribir responde 503', async () => {
   const pg = await db({ con191: false });
   await assert.rejects(registerTenderOfferSubmission(client(pg), { opportunityId: O, actorId: KATHERINE, body: TERMINAL }), error => error.status === 503);
+  await pg.close();
+});
+
+test('con la 244, «presentada» pasa sin radicado ni enlace y deja la constancia (Juan, 2026-12-05)', async () => {
+  const pg = await db({ con234: true, con244: true });
+  // Directo a la función: el servidor pone la fecha si falta, pero la base también se defiende sola.
+  await pg.query(`select public.psi_register_tender_offer_submission($1, $2, $3::jsonb)`, [O, KATHERINE, JSON.stringify({ kind: 'presentada' })]);
+  assert.equal(await status(pg), 'presentada');
+  const row = (await pg.query(`select filing_reference, evidence_url, submitted_at from psi_tender_offer_submissions`)).rows[0];
+  assert.equal(row.filing_reference, null);
+  assert.equal(row.evidence_url, null);
+  assert.ok(row.submitted_at);
+  const t = (await pg.query(`select note from psi_tender_offer_status_transitions`)).rows;
+  assert.equal(t[0].note, 'Radicada (expediente incompleto en el CRM)');
+  await pg.close();
+  const otra = await db({ con234: true, con244: true });
+  await assert.rejects(registerTenderOfferSubmission(client(otra), { opportunityId: O, actorId: KATHERINE, body: { kind: 'presentada', evidence_url: 'http://inseguro' } }), /https/);
+  await registerTenderOfferSubmission(client(otra), { opportunityId: O, actorId: KATHERINE, body: TERMINAL });
+  assert.match((await otra.query(`select note from psi_tender_offer_status_transitions`)).rows[0].note, /^Radicada: RPL 6017126/);
+  await otra.close();
+});
+
+test('el rollback de la 244 vuelve a exigir radicado y enlace', async () => {
+  const pg = await db({ con234: true, con244: true });
+  await pg.exec(r244);
+  await assert.rejects(pg.query(`select public.psi_register_tender_offer_submission($1, $2, $3::jsonb)`, [O, KATHERINE, JSON.stringify({ kind: 'presentada', submitted_at: '2026-12-04T10:00:00-05:00' })]), /radicado/);
   await pg.close();
 });

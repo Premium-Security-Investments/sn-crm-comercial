@@ -58,6 +58,12 @@ test('aviso: cierre pasado, GO vigente, sin registro y sin archivar', () => {
 test('los formularios piden lo que exige el encargo', () => {
   assert.throws(() => parseTenderOfferSubmission({ kind: 'presentada', filing_reference: 'RPL 1', submitted_at: '2026-11-04T09:00:00-05:00', evidence_url: 'http://inseguro' }), /https/);
   assert.equal(parseTenderOfferSubmission({ kind: 'presentada', filing_reference: ' RPL 6017126 ', submitted_at: '2026-11-04T09:12:00-05:00', evidence_url: 'https://x.co/r.pdf' }).filing_reference, 'RPL 6017126');
+  // Juan, 2026-12-05 (244): basta con decir que se presentó; sin fecha, la de ahora.
+  const simple = parseTenderOfferSubmission({ kind: 'presentada' });
+  assert.equal(simple.filing_reference, null);
+  assert.equal(simple.evidence_url, null);
+  assert.ok(Math.abs(new Date(simple.submitted_at).getTime() - Date.now()) < 60_000);
+  assert.throws(() => parseTenderOfferSubmission({ kind: 'presentada', submitted_at: 'ayer' }), /no es válida/);
   assert.equal(parseTenderOfferResult({ result: 'ganada', source_kind: 'acto_adjudicacion', source_note: 'Resolución 123', awarded_value: '$ 8.440.291.324' }).awarded_value, 8440291324);
   assert.throws(() => parseTenderOfferResult({ result: 'perdida', source_kind: 'informe_evaluacion' }), /fuente/);
 });

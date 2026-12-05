@@ -43,13 +43,13 @@ export function parseTenderOfferSubmission(body) {
     if (!reason) throw badRequest('Diga por qué no se presentó.');
     return { kind, reason };
   }
+  // Migración 244 (Juan, 2026-12-05): basta con decir que se presentó. Radicado y enlace, si se tienen; la fecha, si
+  // no viene, es la de ahora.
   const filingReference = clean(body?.filing_reference, 120);
-  if (!filingReference) throw badRequest('Falta el número de radicado o RPL.');
   const submittedAt = clean(body?.submitted_at, 40);
-  if (!submittedAt || Number.isNaN(new Date(submittedAt).getTime())) throw badRequest('Falta la fecha y hora de radicación.');
+  if (submittedAt && Number.isNaN(new Date(submittedAt).getTime())) throw badRequest('La fecha y hora de radicación no es válida.');
   const evidenceUrl = https(body?.evidence_url);
-  if (!evidenceUrl) throw badRequest('Falta el enlace al PDF o a lo radicado.');
-  return { kind, filing_reference: filingReference, submitted_at: new Date(submittedAt).toISOString(), evidence_url: evidenceUrl };
+  return { kind, filing_reference: filingReference, submitted_at: new Date(submittedAt || Date.now()).toISOString(), evidence_url: evidenceUrl };
 }
 
 /** Cuerpo del resultado. */

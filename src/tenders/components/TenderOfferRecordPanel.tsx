@@ -37,7 +37,9 @@ export function TenderOfferRecordPanel({ opportunityId, offerStatus, currentProf
   useEffect(() => { void load(); }, [load]);
 
   const set = (key: string) => (event: { target: { value: string } }) => setForm(previous => ({ ...previous, [key]: event.target.value }));
-  const open = (next: Mode) => { setMode(next); setMessage(''); setForm(next === 'resultado' ? { result: 'perdida', source_kind: 'informe_evaluacion' } : {}); };
+  // Juan, 2026-12-05: pasar a presentada es un clic. La fecha viene puesta (ahora, hora de Colombia); radicado y enlace, si se tienen.
+  const nowBogota = () => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 16);
+  const open = (next: Mode) => { setMode(next); setMessage(''); setForm(next === 'resultado' ? { result: 'perdida', source_kind: 'informe_evaluacion' } : next === 'presentada' ? { submitted_at: nowBogota() } : {}); };
   const submit = async () => {
     setBusy(true); setMessage('');
     try {
@@ -62,7 +64,7 @@ export function TenderOfferRecordPanel({ opportunityId, offerStatus, currentProf
   return <section className="tender-offer-record-panel" aria-labelledby="tender-offer-record-heading">
     <header><div><span className="eyebrow">Radicación y resultado</span><h3 id="tender-offer-record-heading">Oferta presentada</h3></div></header>
     {submission?.kind === 'presentada' && <p>
-      Radicada: <strong>{submission.filing_reference}</strong> · {when(submission.submitted_at)}
+      Radicada{submission.filing_reference && <>: <strong>{submission.filing_reference}</strong></>} · {when(submission.submitted_at)}
       {submission.evidence_url && <> · <a href={submission.evidence_url} target="_blank" rel="noopener noreferrer">ver lo radicado</a></>}
       {submission.dossier_incomplete && <><br /><small className="muted">Presentada con el expediente incompleto en el CRM: faltaban {missingCount(submission.missing_at_submission)} puntos por aprobar.</small></>}
     </p>}
@@ -79,10 +81,10 @@ export function TenderOfferRecordPanel({ opportunityId, offerStatus, currentProf
       {canResult && <button type="button" onClick={() => open('resultado')}>Registrar resultado</button>}
     </div>}
     {mode === 'presentada' && <form className="stack" onSubmit={event => { event.preventDefault(); void submit(); }}>
-      <label>Radicado o RPL<input required value={form.filing_reference || ''} onChange={set('filing_reference')} placeholder="RPL 6017126" maxLength={120} /></label>
       <label>Fecha y hora de radicación (hora de Colombia)<input required type="datetime-local" value={form.submitted_at || ''} onChange={set('submitted_at')} /></label>
-      <label>Enlace al PDF o a lo radicado (SECOP o SharePoint)<input required type="url" pattern="https://.*" value={form.evidence_url || ''} onChange={set('evidence_url')} placeholder="https://…" /></label>
-      <small className="muted">Si el expediente del CRM no está completo, la oferta queda registrada igual, marcada y con la lista de lo que faltaba. No se aprueba nada.</small>
+      <label>Radicado o RPL (si lo tiene)<input value={form.filing_reference || ''} onChange={set('filing_reference')} placeholder="Opcional" maxLength={120} /></label>
+      <label>Enlace a lo radicado (si lo tiene)<input type="url" pattern="https://.*" value={form.evidence_url || ''} onChange={set('evidence_url')} placeholder="Opcional" /></label>
+      <small className="muted">Basta con confirmar. Si el expediente del CRM no está completo, la oferta queda registrada igual, marcada y con la lista de lo que faltaba. No se aprueba nada.</small>
       <div className="tender-go-no-go-actions"><button type="submit" disabled={busy}>{busy ? 'Registrando…' : 'Registrar presentada'}</button><button type="button" className="secondary" disabled={busy} onClick={() => setMode(null)}>Cancelar</button></div>
     </form>}
     {mode === 'no_presentada' && <form className="stack" onSubmit={event => { event.preventDefault(); void submit(); }}>
