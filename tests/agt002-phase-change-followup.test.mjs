@@ -482,7 +482,8 @@ test('análisis: admite UN reanálisis sucesor del canónico, autorizado por qui
   assert.equal(calls[0].actorProfileId, 'juan', 'convertir = autorización: el actor es quien convirtió');
   assert.equal(calls[0].attempt, `secop-phase-change:${NOTICE}:set-1`, 'una instancia por conjunto importado');
   assert.equal(calls[0].expiresAt, '2026-10-11T10:00:00.000Z', 'ventana G1 determinista desde la importación');
-  assert.ok(tables.psi_sales_opportunities[0].observaciones.endsWith(`${ANALYSIS_HEAD}se lanzó el reanálisis automático.`));
+  assert.equal(calls[0].incremental, true, 'Juan, 2026-12-05: el reanálisis por cambio en SECOP lee solo los documentos nuevos');
+  assert.ok(tables.psi_sales_opportunities[0].observaciones.endsWith(`${ANALYSIS_HEAD}se lanzó el reanálisis automático de los documentos nuevos.`));
   assert.equal(await countAgt002AutomaticAnalysesToday(db, NOW), 0, 'fuera del cupo de 5 del análisis al convertir (decisión del dueño)');
   const again = await runAgt002PhaseChangeAnalysisAdmissions(db, { now: at('2026-10-10T16:00:00.000Z'), environment: ON, admit, freezeProfile });
   assert.deepEqual(again.map(e => e.event), ['agt002_phase_change_analysis_already_resolved']);
@@ -495,10 +496,25 @@ test('análisis: INITIAL sin análisis completado; REANALYSIS si el canónico es
   await runAgt002PhaseChangeAnalysisAdmissions(fakeDb(tables), { now: NOW, environment: ON, admit, freezeProfile });
   assert.equal(calls[0].analysisKind, 'INITIAL');
   assert.equal(calls[0].sourceAnalysisRunId, null);
+  assert.equal(calls[0].incremental, false, 'sin análisis previo, el inicial es completo');
   assert.match(tables.psi_sales_opportunities[0].observaciones, /se lanzó el análisis inicial automático\./);
   const legacy = world({ psi_sales_interactions: [DETECTED, IMPORTED], psi_agt002_initial_analysis_jobs: [], psi_tender_analysis_runs: [{ id: 'legacy', opportunity_id: 'opp-ftic', canonical: true, status: 'completed', analysis_kind: null }] });
   await runAgt002PhaseChangeAnalysisAdmissions(fakeDb(legacy), { now: NOW, environment: ON, admit, freezeProfile });
   assert.deepEqual([calls[1].analysisKind, calls[1].sourceAnalysisRunId], ['REANALYSIS', 'legacy']);
+});
+
+test('análisis: el incremental sin documentos nuevos queda resuelto (no es falla) y no se reintenta', async () => {
+  const tables = world({ psi_sales_interactions: [DETECTED, IMPORTED] });
+  const db = fakeDb(tables);
+  let calls = 0;
+  const admit = async () => { calls += 1; throw new Error('No hay documentos nuevos frente al análisis vigente: no hay nada que analizar en modo incremental.'); };
+  const freezeProfile = async () => ({ profileSnapshotId: 'ps-1', profileSnapshotHash: 'a'.repeat(64) });
+  const events = await runAgt002PhaseChangeAnalysisAdmissions(db, { now: NOW, environment: ON, admit, freezeProfile });
+  assert.deepEqual(events.map(e => [e.event, e.reason]), [['agt002_phase_change_analysis_skipped', 'no_new_documents']]);
+  assert.ok(tables.psi_sales_opportunities[0].observaciones.endsWith(`${ANALYSIS_HEAD}no hay documentos nuevos frente al análisis vigente; no se reanaliza.`));
+  const again = await runAgt002PhaseChangeAnalysisAdmissions(db, { now: at('2026-10-10T16:00:00.000Z'), environment: ON, admit, freezeProfile });
+  assert.deepEqual(again.map(e => e.event), ['agt002_phase_change_analysis_already_resolved']);
+  assert.equal(calls, 1, 'nunca en bucle');
 });
 
 test('análisis: si el proceso cerró (o la oportunidad se cerró) antes del reanálisis, no se lanza y queda el aviso (una vez)', async () => {

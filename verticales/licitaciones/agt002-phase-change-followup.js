@@ -53,7 +53,7 @@ const AUTHORIZATION_WINDOW_MS = 48 * HOUR_MS;
 const ACTIVE_ANALYSIS_STATUSES = new Set(['QUEUED', 'CLAIMED', 'RUNNING', 'NEEDS_ATTENTION']);
 const LAUNCHED_ADMISSION_STATUSES = new Set(['admitted', 'existing']);
 // Resultados que cierran el análisis de un conjunto importado: nunca se vuelven a intentar para ese conjunto.
-const FINAL_ANALYSIS_OUTCOMES = new Set(['launched', 'window_elapsed', 'process_closed']);
+const FINAL_ANALYSIS_OUTCOMES = new Set(['launched', 'window_elapsed', 'process_closed', 'no_new_documents']);
 // Etapas comerciales cerradas (migración 110): además de la etapa de la bandeja, nunca se sigue una oportunidad así.
 export const AGT002_PHASE_CHANGE_CLOSED_STAGES = TENDER_OPPORTUNITY_CLOSED_COMMERCIAL_STAGES;
 /** Estable = la revisión SIGUIENTE (9:00, 14:00, 19:00; fines de semana 14:00) encuentra la misma lista de documentos nuevos. */
@@ -160,7 +160,8 @@ export function phaseChangeAnalysisResultLine(change, { importedAt, status, verd
 
 export function phaseChangeAnalysisLine(change, { outcome, analysisKind, admissionStatus, importedAt } = {}) {
   const prefix = `${phaseChangeHead(change)}; documentos del ${bogotaDayLabel(importedAt)}: `;
-  if (outcome === 'launched') return `${prefix}se lanzó ${analysisKind === 'INITIAL' ? 'el análisis inicial' : 'el reanálisis'} automático.`;
+  if (outcome === 'launched') return `${prefix}se lanzó ${analysisKind === 'INITIAL' ? 'el análisis inicial' : 'el reanálisis'} automático${analysisKind === 'INITIAL' ? '' : ' de los documentos nuevos'}.`;
+  if (outcome === 'no_new_documents') return `${prefix}no hay documentos nuevos frente al análisis vigente; no se reanaliza.`;
   if (outcome === 'safety_limit') return `${prefix}reanálisis automático pendiente: se alcanzó el límite técnico de seguridad del día; se intenta mañana (revisar si hay un error).`;
   if (outcome === 'window_elapsed') return `${prefix}el reanálisis automático no se lanzó en 48 horas; requiere lanzarse manualmente.`;
   if (outcome === 'process_closed') return `${prefix}el proceso ya cerró o terminó en SECOP, o la oportunidad se cerró; no se reanaliza.`;
@@ -520,8 +521,10 @@ async function resolveAuthorizingActor(database, opportunityId, tender) {
 
 /**
  * Paso 2 (análisis). Interruptores encendidos, actor = quien convirtió, ventana G1 determinista desde la importación,
- * un reanálisis COMPLETO por conjunto importado (misma instancia de flujo en cada reintento; nunca dos del mismo
- * conjunto). No consume ni espera el cupo de 5 del análisis al convertir; sólo la red de seguridad técnica.
+ * un reanálisis por conjunto importado (misma instancia de flujo en cada reintento; nunca dos del mismo conjunto).
+ * Juan, 2026-12-05: el reanálisis es INCREMENTAL —lee solo los documentos nuevos o cambiados y actualiza el análisis
+ * vigente— porque el completo de 5 procesos un sábado gastó ~1 M de tokens. Sin análisis previo sigue siendo el
+ * inicial completo. No consume ni espera el cupo de 5 del análisis al convertir; sólo la red de seguridad técnica.
  */
 export async function runAgt002PhaseChangeAnalysisAdmissions(database, {
   safetyLimits = AGT002_PHASE_CHANGE_SAFETY_LIMITS,
@@ -605,12 +608,19 @@ export async function runAgt002PhaseChangeAnalysisAdmissions(database, {
         attempt: `secop-phase-change:${noticeUid}:${String(setHash || '').slice(0, 16)}`,
         analysisKind: plan.analysisKind,
         sourceAnalysisRunId: plan.sourceAnalysisRunId,
+        incremental: plan.analysisKind === 'REANALYSIS',
         environment,
       });
       const launched = LAUNCHED_ADMISSION_STATUSES.has(admitted.admissionStatus) && Boolean(admitted.jobId);
       await record(launched ? 'launched' : 'not_admitted', { analysis_kind: plan.analysisKind, job_id: admitted.jobId || null, admission_status: admitted.admissionStatus || null });
       events.push({ event: launched ? 'agt002_phase_change_analysis_admitted' : 'agt002_phase_change_analysis_not_admitted', analysisKind: plan.analysisKind, jobId: admitted.jobId || null, admissionStatus: admitted.admissionStatus || null, documents: includedCount, ...base });
     } catch (error) {
+      // Migración 139: el incremental sin documentos nuevos frente al análisis vigente no tiene nada que leer (no es falla).
+      if (imported && /No hay documentos nuevos/.test(String(error?.message || ''))) {
+        try { await record('no_new_documents', { analysis_kind: 'REANALYSIS' }); } catch { /* el evento lo reporta */ }
+        events.push({ event: 'agt002_phase_change_analysis_skipped', reason: 'no_new_documents', ...base });
+        continue;
+      }
       try { if (imported) await record('failed', { admission_status: String(error?.code || error?.diagnostic?.reason || 'ADMISSION_FAILED') }); } catch { /* el evento ya reporta la falla */ }
       events.push({ event: 'agt002_phase_change_analysis_failed', code: error?.code || error?.diagnostic?.reason || 'ADMISSION_FAILED', ...base });
     }
